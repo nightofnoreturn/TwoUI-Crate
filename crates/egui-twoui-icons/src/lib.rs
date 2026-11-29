@@ -32,6 +32,30 @@ impl TwoUiIcon {
         svg_paths::svg_source(self)
     }
 
+    /// Returns the outline variant of this icon when paired, or `self` otherwise.
+    pub const fn outlined(self) -> Self {
+        svg_paths::outline_variant(self)
+    }
+
+    /// Returns the filled variant of this icon when paired, or `self` otherwise.
+    pub const fn filled(self) -> Self {
+        svg_paths::filled_variant(self)
+    }
+
+    /// Returns [`Self::filled`] when `active` is true, or [`Self::outlined`] otherwise.
+    pub const fn for_state(self, active: bool) -> Self {
+        if active {
+            self.filled()
+        } else {
+            self.outlined()
+        }
+    }
+
+    /// Returns `true` if this icon has distinct outline and filled state variants.
+    pub const fn has_state_variants(self) -> bool {
+        self.outlined() as u16 != self.filled() as u16
+    }
+
     /// Paints this icon centered inside `rect` tinted with `color`.
     pub fn paint(&self, ui: &Ui, rect: Rect, color: Color32) {
         if !ui.is_rect_visible(rect) {
@@ -148,5 +172,53 @@ mod tests {
         let image = rasterize_svg(TwoUiIcon::Search.svg_markup(), 48).expect("search raster");
         let center_pixel = image.pixels[21 * 48 + 21];
         assert_eq!(center_pixel.a(), 0, "search lens interior must stay transparent");
+    }
+
+    #[test]
+    fn state_variants_resolve_cleanly_and_filled_exceeds_outline_coverage() {
+        for icon in TwoUiIcon::ALL {
+            assert_eq!(icon.outlined().outlined(), icon.outlined());
+            assert_eq!(icon.filled().filled(), icon.filled());
+            assert_eq!(icon.for_state(false), icon.outlined());
+            assert_eq!(icon.for_state(true), icon.filled());
+            if icon.has_state_variants() {
+                assert_ne!(icon.outlined(), icon.filled());
+            }
+        }
+
+        let core_paired = [
+            TwoUiIcon::Info,
+            TwoUiIcon::Settings,
+            TwoUiIcon::Star,
+            TwoUiIcon::Share,
+            TwoUiIcon::Delete,
+            TwoUiIcon::Edit,
+            TwoUiIcon::Copy,
+            TwoUiIcon::Apps,
+            TwoUiIcon::Location,
+            TwoUiIcon::Bell,
+            TwoUiIcon::Shield,
+            TwoUiIcon::Favorite,
+            TwoUiIcon::Sun,
+            TwoUiIcon::Moon,
+            TwoUiIcon::Calendar,
+            TwoUiIcon::Palette,
+        ];
+        for icon in core_paired {
+            assert!(icon.has_state_variants(), "{} must have state variants", icon.name());
+            assert_eq!(icon.filled(), icon);
+            assert_ne!(icon.outlined(), icon);
+            let filled_img = rasterize_svg(icon.filled().svg_markup(), 48)
+                .unwrap_or_else(|| panic!("failed to rasterize filled {}", icon.name()));
+            let outline_img = rasterize_svg(icon.outlined().svg_markup(), 48)
+                .unwrap_or_else(|| panic!("failed to rasterize outline {}", icon.name()));
+            let filled_alpha_sum: u64 = filled_img.pixels.iter().map(|c| u64::from(c.a())).sum();
+            let outline_alpha_sum: u64 = outline_img.pixels.iter().map(|c| u64::from(c.a())).sum();
+            assert!(
+                filled_alpha_sum > outline_alpha_sum,
+                "{} filled coverage ({filled_alpha_sum}) should exceed outline coverage ({outline_alpha_sum})",
+                icon.name()
+            );
+        }
     }
 }

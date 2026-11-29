@@ -316,6 +316,7 @@ impl eframe::App for ShowcaseApp {
                                     TwoUiIconButton::new(TwoUiIcon::Info)
                                         .size(40.0)
                                         .icon_size(20.0)
+                                        .selected(page == Page::AppInfo)
                                         .tooltip("About App"),
                                 )
                                 .clicked()

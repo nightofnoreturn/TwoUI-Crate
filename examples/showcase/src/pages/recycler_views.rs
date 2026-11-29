@@ -275,7 +275,10 @@ impl ShowcaseApp {
                                         p.on_primary,
                                     );
                                 }
-                                app.icon.paint(
+                                let icon_active = app.selected
+                                    || resp.hovered()
+                                    || resp.is_pointer_button_down_on();
+                                app.icon.for_state(icon_active).paint(
                                     ui,
                                     egui::Rect::from_center_size(
                                         paint_r.center() - vec2(0.0, 11.0),

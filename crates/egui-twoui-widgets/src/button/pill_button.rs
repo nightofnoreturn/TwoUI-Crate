@@ -262,7 +262,14 @@ impl Widget for TwoUiButton {
                         pos2(start_x + icon_w * 0.5, cy),
                         vec2(icon_w, icon_w),
                     );
-                    icon.paint(ui, icon_rect, final_text);
+                    let is_primary = matches!(
+                        self.style,
+                        TwoUiButtonStyle::Primary | TwoUiButtonStyle::ContainedPrimary
+                    );
+                    let icon_active = is_primary
+                        || (is_enabled
+                            && (response.hovered() || response.is_pointer_button_down_on()));
+                    icon.for_state(icon_active).paint(ui, icon_rect, final_text);
                 }
 
                 if !self.text.is_empty() {

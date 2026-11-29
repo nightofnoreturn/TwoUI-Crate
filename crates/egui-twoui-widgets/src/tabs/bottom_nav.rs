@@ -229,6 +229,7 @@ impl<'a> BottomNavBar<'a> {
                     item.badge,
                     fg,
                     is_sel,
+                    is_sel || r.hovered() || r.is_pointer_button_down_on(),
                 );
             }
         }
@@ -267,6 +268,7 @@ impl<'a> BottomNavBar<'a> {
                     None,
                     fg,
                     popup_open,
+                    popup_open || more_resp.hovered() || more_resp.is_pointer_button_down_on(),
                 );
             }
 

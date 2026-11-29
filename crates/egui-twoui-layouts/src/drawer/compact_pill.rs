@@ -263,7 +263,9 @@ fn render_compact_slots(
                     })
                     .gamma_multiply(compact_t);
                     let icon_rect = Rect::from_center_size(slot_rect.center(), Vec2::splat(20.0));
-                    icon.paint(ui, icon_rect, icon_col);
+                    let icon_active =
+                        is_sel || resp.hovered() || resp.is_pointer_button_down_on();
+                    icon.for_state(icon_active).paint(ui, icon_rect, icon_col);
 
                     if *has_badge {
                         ui.painter().circle_filled(

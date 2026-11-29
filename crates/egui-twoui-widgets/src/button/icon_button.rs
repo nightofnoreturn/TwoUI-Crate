@@ -13,6 +13,7 @@ pub struct TwoUiIconButton {
     tint: Option<Color32>,
     fill: Option<Color32>,
     tooltip: Option<String>,
+    selected: bool,
 }
 
 impl TwoUiIconButton {
@@ -24,7 +25,13 @@ impl TwoUiIconButton {
             tint: None,
             fill: None,
             tooltip: None,
+            selected: false,
         }
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
     }
 
     pub fn size(mut self, size: f32) -> Self {
@@ -95,7 +102,9 @@ impl Widget for TwoUiIconButton {
             let fg = self.tint.unwrap_or(p.text_primary);
             let fg = if is_enabled { fg } else { fg.gamma_multiply(0.4) };
             let icon_rect = Rect::from_center_size(paint_rect.center(), Vec2::splat(self.icon_size));
-            self.icon.paint(ui, icon_rect, fg);
+            let icon_active = self.selected
+                || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
+            self.icon.for_state(icon_active).paint(ui, icon_rect, fg);
         }
 
         if let Some(tip) = self.tooltip {

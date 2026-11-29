@@ -111,7 +111,9 @@ impl Widget for TwoUiChip {
             let total_w = icon_w + icon_gap + g.size().x;
             let sx = paint_r.center().x - total_w * 0.5;
             if let Some(icon) = self.icon {
-                icon.paint(
+                let icon_active = self.selected
+                    || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
+                icon.for_state(icon_active).paint(
                     ui,
                     Rect::from_center_size(
                         pos2(sx + icon_w * 0.5, paint_r.center().y),

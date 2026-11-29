@@ -28,6 +28,7 @@ pub(crate) fn floating_capsule_colors(p: &TwoUiPalette, dark: bool) -> (Color32,
     (sel_pill_fill, active_fg, p.text_secondary)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_nav_slot_contents(
     ui: &Ui,
     paint_r: Rect,
@@ -36,6 +37,7 @@ pub(crate) fn paint_nav_slot_contents(
     badge: Option<&str>,
     fg: Color32,
     selected: bool,
+    icon_active: bool,
 ) {
     let weight = if selected {
         TwoUiFontWeight::SemiBold
@@ -45,7 +47,7 @@ pub(crate) fn paint_nav_slot_contents(
     match (icon, label) {
         (Some(ic), Some(lbl)) => {
             let icon_center = pos2(paint_r.center().x, paint_r.center().y - 9.0);
-            ic.paint(
+            ic.for_state(icon_active).paint(
                 ui,
                 Rect::from_center_size(icon_center, Vec2::splat(22.0)),
                 fg,
@@ -66,7 +68,7 @@ pub(crate) fn paint_nav_slot_contents(
             }
         }
         (Some(ic), None) => {
-            ic.paint(
+            ic.for_state(icon_active).paint(
                 ui,
                 Rect::from_center_size(paint_r.center(), Vec2::splat(21.0)),
                 fg,

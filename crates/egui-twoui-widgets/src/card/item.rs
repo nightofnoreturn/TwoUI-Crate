@@ -23,6 +23,7 @@ pub struct CardItem {
     show_top_divider: bool,
     full_width_divider: bool,
     enabled: bool,
+    selected: bool,
 }
 
 impl CardItem {
@@ -39,7 +40,13 @@ impl CardItem {
             show_top_divider: false,
             full_width_divider: false,
             enabled: true,
+            selected: false,
         }
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
     }
 
     pub fn summary(mut self, summary: impl Into<String>) -> Self {
@@ -192,7 +199,9 @@ impl Widget for CardItem {
                 } else {
                     tint.gamma_multiply(0.4)
                 };
-                icon.paint(
+                let icon_active = self.selected
+                    || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
+                icon.for_state(icon_active).paint(
                     ui,
                     Rect::from_center_size(icon_box.center(), Vec2::splat(22.0)),
                     tint,

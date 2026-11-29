@@ -182,7 +182,9 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
                 let total_cw = icon_w + icon_gap + label_galley.size().x;
                 let cx0 = paint_r.center().x - total_cw * 0.5;
                 if let Some(icon) = item.icon {
-                    icon.paint(
+                    let icon_active = is_sel
+                        || (item.enabled && (resp.hovered() || resp.is_pointer_button_down_on()));
+                    icon.for_state(icon_active).paint(
                         ui,
                         Rect::from_center_size(
                             pos2(cx0 + icon_w * 0.5, paint_r.center().y),

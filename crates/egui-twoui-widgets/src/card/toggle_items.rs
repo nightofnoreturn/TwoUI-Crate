@@ -238,7 +238,13 @@ impl<'a> SwitchItem<'a> {
                 } else {
                     tint.gamma_multiply(0.4)
                 };
-                icon.paint(
+                let icon_active = *self.checked
+                    || (is_enabled
+                        && (body_resp.hovered()
+                            || body_resp.is_pointer_button_down_on()
+                            || switch_resp.hovered()
+                            || switch_resp.is_pointer_button_down_on()));
+                icon.for_state(icon_active).paint(
                     ui,
                     Rect::from_center_size(
                         pos2(cursor_x + 14.0, paint_rect.center().y),

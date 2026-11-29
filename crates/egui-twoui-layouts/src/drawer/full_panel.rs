@@ -223,7 +223,9 @@ pub(crate) fn paint_full_drawer_panel(
                                             pos2(rect.left() + 24.0, rect.center().y),
                                             Vec2::splat(20.0),
                                         );
-                                        icon.paint(ui, icon_rect, icon_col);
+                                        let icon_active =
+                                            is_sel || resp.hovered() || resp.is_pointer_button_down_on();
+                                        icon.for_state(icon_active).paint(ui, icon_rect, icon_col);
 
                                         let text_col = (if is_sel {
                                             p.text_primary

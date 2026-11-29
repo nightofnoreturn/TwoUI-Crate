@@ -152,6 +152,7 @@ impl<'a> MainTabBar<'a> {
                     item.badge,
                     fg,
                     is_sel,
+                    is_sel || r.hovered() || r.is_pointer_button_down_on(),
                 );
             }
         }
@@ -200,6 +201,10 @@ impl<'a> MainTabBar<'a> {
                     None,
                     fg,
                     overflow_active || popup_open,
+                    overflow_active
+                        || popup_open
+                        || more_resp.hovered()
+                        || more_resp.is_pointer_button_down_on(),
                 );
             }
 
@@ -262,7 +267,10 @@ impl<'a> MainTabBar<'a> {
                                                     p.text_primary
                                                 };
                                                 if let Some(icon) = ov_item.icon {
-                                                    icon.paint(
+                                                    let icon_active = is_sel
+                                                        || cell_resp.hovered()
+                                                        || cell_resp.is_pointer_button_down_on();
+                                                    icon.for_state(icon_active).paint(
                                                         ui,
                                                         Rect::from_center_size(
                                                             pos2(pr.center().x, pr.top() + 21.0),
