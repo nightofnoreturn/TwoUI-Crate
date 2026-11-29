@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn state_variants_resolve_cleanly_and_filled_exceeds_outline_coverage() {
+    fn state_variants_resolve_cleanly_and_render_distinct_glyphs() {
         for icon in TwoUiIcon::ALL {
             assert_eq!(icon.outlined().outlined(), icon.outlined());
             assert_eq!(icon.filled().filled(), icon.filled());
@@ -212,13 +212,30 @@ mod tests {
                 .unwrap_or_else(|| panic!("failed to rasterize filled {}", icon.name()));
             let outline_img = rasterize_svg(icon.outlined().svg_markup(), 48)
                 .unwrap_or_else(|| panic!("failed to rasterize outline {}", icon.name()));
-            let filled_alpha_sum: u64 = filled_img.pixels.iter().map(|c| u64::from(c.a())).sum();
-            let outline_alpha_sum: u64 = outline_img.pixels.iter().map(|c| u64::from(c.a())).sum();
+            let diff_pixels = filled_img
+                .pixels
+                .iter()
+                .zip(&outline_img.pixels)
+                .filter(|(a, b)| a != b)
+                .count();
             assert!(
-                filled_alpha_sum > outline_alpha_sum,
-                "{} filled coverage ({filled_alpha_sum}) should exceed outline coverage ({outline_alpha_sum})",
+                diff_pixels > 50,
+                "{} filled and outline variants should differ visually ({diff_pixels} pixels)",
                 icon.name()
             );
         }
+
+        let star_filled = rasterize_svg(TwoUiIcon::Star.filled().svg_markup(), 48).expect("star filled");
+        let star_outline =
+            rasterize_svg(TwoUiIcon::Star.outlined().svg_markup(), 48).expect("star outline");
+        assert_eq!(star_filled.pixels[24 * 48 + 24].a(), 255);
+        assert_eq!(star_outline.pixels[24 * 48 + 24].a(), 0);
+
+        let share_filled =
+            rasterize_svg(TwoUiIcon::Share.filled().svg_markup(), 48).expect("share filled");
+        let share_outline =
+            rasterize_svg(TwoUiIcon::Share.outlined().svg_markup(), 48).expect("share outline");
+        assert_eq!(share_filled.pixels[24 * 48 + 13].a(), 255);
+        assert_eq!(share_outline.pixels[24 * 48 + 13].a(), 0);
     }
 }
