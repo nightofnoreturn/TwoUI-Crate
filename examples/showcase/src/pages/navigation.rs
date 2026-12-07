@@ -1,29 +1,26 @@
 //! SubTabBar, MainTabBar, BottomNavBar, and DividerButtonLayout showcase page.
 
-use egui::{vec2, Margin, Ui};
+use egui::{Margin, Ui};
 use egui_twoui::prelude::*;
 
 use crate::app::ShowcaseApp;
 
 impl ShowcaseApp {
     pub(crate) fn render_navigation_page(&mut self, ui: &mut Ui) {
-        SectionHeader::new("ViewPagerAppBar & SuggestAppBar").show(ui);
+        SectionHeader::new("AppBar").show(ui);
         let hero_slides = [
-            SuggestAppBarModel::new("Wide Desktop Panes")
-                .subtitle("Resizable master-detail splitters with spring transitions")
+            SuggestAppBarModel::new("Split Workspace")
                 .icon(TwoUiIcon::Apps)
-                .primary_action("Open SideSheet")
+                .primary_action("Side Sheet")
                 .secondary_action("Floating Pane")
                 .dismissible(false),
-            SuggestAppBarModel::new("Borderless Frosted Glass")
-                .subtitle("Backdrop blur on floating capsules, rails, and overlay panels")
+            SuggestAppBarModel::new("Theme & Accent")
                 .icon(TwoUiIcon::Palette)
-                .primary_action("Inspect Themes")
+                .primary_action("Preferences")
                 .dismissible(false),
-            SuggestAppBarModel::new("Keyboard & Mouse First")
-                .subtitle("Arrow navigation, Esc dismiss, smooth wheel scroll & cursors")
-                .icon(TwoUiIcon::Settings)
-                .primary_action("Launch Pane")
+            SuggestAppBarModel::new("Floating Pane")
+                .icon(TwoUiIcon::PopupPlayer)
+                .primary_action("Open")
                 .dismissible(false),
         ];
         let vp_resp =
@@ -41,20 +38,7 @@ impl ShowcaseApp {
             }
         }
 
-        SectionHeader::new("NavigationRail, ResponsivePane & FloatingToolbar").show(ui);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(10.0, 8.0);
-            ui.twoui_checkbox(&mut self.rail_expanded, "Expand NavigationRail");
-            if ui.add(TwoUiButton::primary("Open SideSheet")).clicked() {
-                self.side_sheet_open = true;
-            }
-            if ui.add(TwoUiButton::new("Toggle FloatingPane")).clicked() {
-                self.floating_pane.open = !self.floating_pane.open;
-                self.floating_pane.minimized = false;
-            }
-        });
-        ui.add_space(8.0);
-
+        SectionHeader::new("Workspace").show(ui);
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             let rail_items = [
@@ -62,28 +46,40 @@ impl ShowcaseApp {
                 NavRailItem::new("Alerts", TwoUiIcon::Bell).badge("3"),
                 NavRailItem::new("Settings", TwoUiIcon::Settings),
             ];
+            let rail_expanded = self.rail_expanded;
             TwoUiNavigationRail::new("nav_demo_rail", &rail_items, &mut self.rail_idx)
-                .expanded(self.rail_expanded)
-                .show(ui);
+                .expanded(rail_expanded)
+                .show_with_header(ui, |ui| {
+                    let menu_btn = TwoUiIconButton::new(TwoUiIcon::Menu)
+                        .size(36.0)
+                        .icon_size(18.0)
+                        .tooltip("Menu");
+                    if rail_expanded {
+                        if ui.add(menu_btn).clicked() {
+                            self.rail_expanded = false;
+                        }
+                    } else {
+                        ui.vertical_centered(|ui| {
+                            if ui.add(menu_btn).clicked() {
+                                self.rail_expanded = true;
+                            }
+                        });
+                    }
+                });
 
             let current_pane_selected = self.pane_selected;
             let mut next_pane_selected = current_pane_selected;
             ResponsivePaneLayout::new("nav_resp_pane", &mut self.pane_split)
-                .height(230.0)
+                .height(210.0)
                 .collapse_breakpoint(460.0)
                 .show(
                     ui,
                     |ui| {
-                        let topics = [
-                            ("Split View", "Drag splitter divider horizontally"),
-                            ("Dockable Pane", "Floating, Side, or Bottom modes"),
-                            ("Side Sheet", "Modal or standard frosted side sheet"),
-                        ];
-                        for (idx, (title, sub)) in topics.iter().enumerate() {
+                        let topics = ["Split View", "Floating Pane", "Side Sheet"];
+                        for (idx, title) in topics.iter().enumerate() {
                             if ui
                                 .add(
                                     RadioItem::new(current_pane_selected == idx, *title)
-                                        .summary(*sub)
                                         .top_divider(idx > 0),
                                 )
                                 .clicked()
@@ -93,42 +89,43 @@ impl ShowcaseApp {
                         }
                     },
                     |ui| {
-                        let titles = [
-                            "Master-Detail Responsive Pane",
-                            "Dockable FloatingPane Workspace",
-                            "Frosted Modal SideSheet",
-                        ];
-                        let body = [
-                            "Drag the center handle to resize panes or double-click to reset to 35%.",
-                            "Drag the FloatingPane header near the right or bottom edge to preview docking.",
-                            "Press Esc or click outside the frosted sheet to dismiss smoothly.",
-                        ];
+                        let titles = ["Split View", "Floating Pane", "Side Sheet"];
                         let sel = current_pane_selected.min(2);
-                        ui.add(
-                            OnboardingTipsItem::new(titles[sel])
-                                .icon(rail_items[self.rail_idx.min(2)].icon)
-                                .summary(body[sel]),
+                        ui.label(
+                            egui::RichText::new(titles[sel])
+                                .font(font_id(ui, 16.0, TwoUiFontWeight::SemiBold)),
                         );
-                        ui.add_space(8.0);
-                        let tb_items = [
-                            FloatingToolbarItem::new(TwoUiIcon::Edit, "Edit")
-                                .active(self.floating_tb_active == 0),
-                            FloatingToolbarItem::new(TwoUiIcon::Copy, "Copy")
-                                .active(self.floating_tb_active == 1),
-                            FloatingToolbarItem::new(TwoUiIcon::Share, "Share")
-                                .active(self.floating_tb_active == 2),
-                            FloatingToolbarItem::new(TwoUiIcon::Star, "Pin")
-                                .active(self.floating_tb_active == 3),
-                        ];
-                        if let Some(tb_idx) =
-                            TwoUiFloatingToolbar::new("nav_float_tb", &tb_items).show(ui)
-                        {
-                            self.floating_tb_active = tb_idx;
-                            self.toast.show_message(
-                                ui.ctx(),
-                                format!("FloatingToolbar: {}", tb_items[tb_idx].tooltip),
-                                1.5,
-                            );
+                        ui.add_space(10.0);
+                        match sel {
+                            0 => {
+                                let tb_items = [
+                                    FloatingToolbarItem::new(TwoUiIcon::Edit, "Edit")
+                                        .active(self.floating_tb_active == 0),
+                                    FloatingToolbarItem::new(TwoUiIcon::Copy, "Copy")
+                                        .active(self.floating_tb_active == 1),
+                                    FloatingToolbarItem::new(TwoUiIcon::Share, "Share")
+                                        .active(self.floating_tb_active == 2),
+                                    FloatingToolbarItem::new(TwoUiIcon::Star, "Pin")
+                                        .active(self.floating_tb_active == 3),
+                                ];
+                                if let Some(tb_idx) =
+                                    TwoUiFloatingToolbar::new("nav_float_tb", &tb_items).show(ui)
+                                {
+                                    self.floating_tb_active = tb_idx;
+                                    self.toast.show_message(ui.ctx(), tb_items[tb_idx].tooltip, 1.5);
+                                }
+                            }
+                            1 => {
+                                if ui.add(TwoUiButton::primary("Open Floating Pane")).clicked() {
+                                    self.floating_pane.open = true;
+                                    self.floating_pane.minimized = false;
+                                }
+                            }
+                            _ => {
+                                if ui.add(TwoUiButton::primary("Open Side Sheet")).clicked() {
+                                    self.side_sheet_open = true;
+                                }
+                            }
                         }
                     },
                 );
@@ -167,7 +164,7 @@ impl ShowcaseApp {
             );
         }
 
-        SectionHeader::new("BottomNavBar (Icon + Label + Overflow)").show(ui);
+        SectionHeader::new("BottomNavBar").show(ui);
         let nav_items = [
             BottomNavItem::new("Favorites").icon(TwoUiIcon::Favorite),
             BottomNavItem::new("Share").icon(TwoUiIcon::Share),
@@ -195,7 +192,7 @@ impl ShowcaseApp {
             );
         }
 
-        SectionHeader::new("BottomNavBar (Icon Only)").show(ui);
+        SectionHeader::new("Icon Only").show(ui);
         let icon_only_items = [
             BottomNavItem::new("Home").icon(TwoUiIcon::Apps),
             BottomNavItem::new("Calendar").icon(TwoUiIcon::Calendar),

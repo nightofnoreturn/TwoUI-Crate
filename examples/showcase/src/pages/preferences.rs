@@ -12,24 +12,9 @@ impl ShowcaseApp {
     pub(crate) fn render_preferences_page(&mut self, ui: &mut Ui) {
         if self.show_suggestion_card {
             let pages = [
-                (
-                    "Accent & Style",
-                    "Theme",
-                    "Try Violet or Emerald accent with translucent capsules.",
-                    "Apply Violet",
-                ),
-                (
-                    "Frameless Window",
-                    "Desktop",
-                    "Drag empty toolbar space or resize any window edge.",
-                    "Toggle Theme",
-                ),
-                (
-                    "Split Capsules",
-                    "Floating Actions",
-                    "Grouped split capsule bars for quick actions.",
-                    "Open Widgets",
-                ),
+                ("Accent Color", "Theme", "Switch to Violet accent.", "Apply"),
+                ("Dark Mode", "Display", "Switch light and dark palettes.", "Toggle"),
+                ("More Controls", "Widgets", "Browse interactive components.", "Open"),
             ];
             let (title, sub, summary, cta) = pages[self.suggestion_page.min(pages.len() - 1)];
             let sug_resp = SuggestionCard::new(title, summary, cta)
@@ -57,8 +42,8 @@ impl ShowcaseApp {
         }
 
         if self.show_tips_card {
-            let tip_resp = TipsCard::new("Dismissible tip card container.")
-                .title("TipsCard")
+            let tip_resp = TipsCard::new("Dismiss when no longer needed.")
+                .title("Tip")
                 .action("Dismiss")
                 .show(ui);
             if tip_resp.dismissed || tip_resp.clicked_action.is_some() {
@@ -76,8 +61,6 @@ impl ShowcaseApp {
             };
             let dark_sw = SwitchItem::new(&mut self.dark_mode, "Dark mode")
                 .icon(mode_icon)
-                .summary_states("OLED Dark (#010102)", "Clean Light (#F3F3F5)")
-                .user_updatable_summary(true)
                 .show(ui);
             if dark_sw.toggled {
                 self.follow_system = false;
@@ -205,21 +188,17 @@ impl ShowcaseApp {
         CardSection::new().show(ui, |ui| {
             let mut changed = false;
             changed |= SwitchItem::new(&mut self.effects.radial_ripple, "Radial ripple")
-                .summary("Expand wave from pointer origin on press (default: tint recoil)")
                 .show(ui)
                 .toggled;
             changed |= SwitchItem::new(&mut self.effects.expressive_motion, "Expressive motion")
-                .summary("Underdamped springs, thumb stretch, star zoom, elastic checks")
                 .top_divider(true)
                 .show(ui)
                 .toggled;
             changed |= SwitchItem::new(&mut self.effects.icon_state_pop, "Icon state pop")
-                .summary("Mid-transition scale bounce on outline/filled icon switch")
                 .top_divider(true)
                 .show(ui)
                 .toggled;
             changed |= SwitchItem::new(&mut self.effects.slider_value_bubble, "Slider value bubble")
-                .summary("Show floating value pill while dragging sliders")
                 .top_divider(true)
                 .show(ui)
                 .toggled;
@@ -227,7 +206,6 @@ impl ShowcaseApp {
                 &mut self.effects.extended_surface_blur,
                 "Extended surface blur",
             )
-            .summary("Also blur sheets, side panels, tooltips, toasts, and scroll bubbles")
             .top_divider(true)
             .show(ui)
             .toggled;
@@ -270,15 +248,9 @@ impl ShowcaseApp {
         SectionHeader::new("Horizontal Radio & Dialog Preferences").show(ui);
         CardSection::new().show(ui, |ui| {
             let density_choices = [
-                HorizontalRadioItem::new("Compact")
-                    .subtitle("Dense desktop")
-                    .icon(TwoUiIcon::List),
-                HorizontalRadioItem::new("Balanced")
-                    .subtitle("Default")
-                    .icon(TwoUiIcon::Apps),
-                HorizontalRadioItem::new("Relaxed")
-                    .subtitle("Touch + stylus")
-                    .icon(TwoUiIcon::Settings),
+                HorizontalRadioItem::new("Compact").icon(TwoUiIcon::List),
+                HorizontalRadioItem::new("Balanced").icon(TwoUiIcon::Apps),
+                HorizontalRadioItem::new("Relaxed").icon(TwoUiIcon::Settings),
             ];
             if HorizontalRadioGroup::new(
                 "pref_horiz_density",
@@ -329,16 +301,15 @@ impl ShowcaseApp {
                 .top_divider(true)
                 .show(ui);
 
-            ExpandableCard::new("pref_exp_advanced", "Advanced Desktop Options", &mut self.exp_card_open)
+            ExpandableCard::new("pref_exp_advanced", "Advanced", &mut self.exp_card_open)
                 .icon(TwoUiIcon::Info)
-                .subtitle("Expandable accordion container")
                 .badge("New")
                 .top_divider(true)
                 .show(ui, |ui| {
                     ui.add(
-                        OnboardingTipsItem::new("Ctrl/Shift Multi-Select")
+                        OnboardingTipsItem::new("Multi-select")
                             .icon(TwoUiIcon::Check)
-                            .summary("Hold Ctrl or Shift while clicking items in picker lists, or right-click rows for cascading actions."),
+                            .summary("Ctrl / Shift + Click"),
                     );
                 });
         });
@@ -366,17 +337,13 @@ impl ShowcaseApp {
             });
 
         ui.add_space(10.0);
-        if BottomTipView::new("Preferences automatically adapt between crisp light and OLED dark palettes with frosted glass overlays.")
-            .title("Design Tip")
-            .link("Explore Widgets")
+        if BottomTipView::new("Explore more controls in Widgets.")
+            .link("Open Widgets")
             .show(ui)
         {
             self.page_id = Page::Widgets.id();
         }
 
-        TwoUiPreferenceCaption::new(
-            "Caption spacing (8dp top / 16dp bottom, 12sp).",
-        )
-        .show(ui);
+        TwoUiPreferenceCaption::new("Changes apply immediately.").show(ui);
     }
 }

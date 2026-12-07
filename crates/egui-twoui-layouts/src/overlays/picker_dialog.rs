@@ -3,8 +3,8 @@
 
 use egui::{pos2, vec2, Color32, Context, CornerRadius, CursorIcon, Id, Sense, Stroke};
 use egui_twoui_tokens::{
-    animate_spring, colors, font_id, interaction_factors, theme_from_ui, SpringConfig,
-    TwoUiFontWeight,
+    animate_spring, animate_toggle, colors, ease_release, font_id, interaction_factors,
+    theme_from_ui, SpringConfig, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
     button::{TwoUiButton, TwoUiButtonStyle},
@@ -193,22 +193,44 @@ impl<'a> TwoUiStartEndTimeDialog<'a> {
                     }
                 });
 
-                // Sliding indicator underline
+                // Active tab underline (sliding only when expressive_motion is enabled)
                 let (ind_r, _) = ui.allocate_exact_size(vec2(w, 4.0), Sense::hover());
-                let slide_t = animate_spring(
-                    ui,
-                    Id::unique((self.id_salt, "se_ind_x")),
-                    draft.active_tab as f32,
-                    SpringConfig::SNAPPY,
-                );
-                let line_left = ind_r.left() + slide_t * (half_w + 8.0) + 12.0;
-                ui.painter().line_segment(
-                    [
-                        pos2(line_left, ind_r.center().y),
-                        pos2(line_left + half_w - 24.0, ind_r.center().y),
-                    ],
-                    Stroke::new(2.5, p.primary),
-                );
+                if theme.effects.expressive_motion {
+                    let slide_t = animate_spring(
+                        ui,
+                        Id::unique((self.id_salt, "se_ind_x")),
+                        draft.active_tab as f32,
+                        SpringConfig::SNAPPY,
+                    );
+                    let line_left = ind_r.left() + slide_t * (half_w + 8.0) + 12.0;
+                    ui.painter().line_segment(
+                        [
+                            pos2(line_left, ind_r.center().y),
+                            pos2(line_left + half_w - 24.0, ind_r.center().y),
+                        ],
+                        Stroke::new(2.5, p.primary),
+                    );
+                } else {
+                    for idx in 0..2usize {
+                        let t = animate_toggle(
+                            ui,
+                            Id::unique((self.id_salt, "se_ind_fade", idx)),
+                            draft.active_tab == idx,
+                            0.14,
+                            ease_release,
+                        );
+                        if t > 0.01 {
+                            let line_left = ind_r.left() + (idx as f32) * (half_w + 8.0) + 12.0;
+                            ui.painter().line_segment(
+                                [
+                                    pos2(line_left, ind_r.center().y),
+                                    pos2(line_left + half_w - 24.0, ind_r.center().y),
+                                ],
+                                Stroke::new(2.5, p.primary.gamma_multiply(t)),
+                            );
+                        }
+                    }
+                }
 
                 ui.add_space(6.0);
                 let target_min = if draft.active_tab == 0 {

@@ -4,10 +4,9 @@ use egui::{
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_presence_ctx, animate_spring, animate_toggle, ease_release, font_id, font_id_for,
+    animate_presence_ctx, animate_toggle, ease_release, font_id, font_id_for,
     interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect, show_frosted_frame,
-    show_optional_frosted_frame, theme_from_ctx, theme_from_ui, ElevationTier, SpringConfig,
-    TwoUiFontWeight,
+    show_optional_frosted_frame, theme_from_ctx, theme_from_ui, ElevationTier, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
     button::TwoUiIconButton,
@@ -79,7 +78,7 @@ impl<'a> TwoUiNavigationRail<'a> {
 
             let theme = theme_from_ui(ui);
             let p = &theme.palette;
-            let rail_w = if self.expanded { 196.0 } else { 80.0 };
+            let rail_w = if self.expanded { 188.0 } else { 64.0 };
             let mut changed = false;
             let mut combined: Option<Response> = None;
 
@@ -88,152 +87,119 @@ impl<'a> TwoUiNavigationRail<'a> {
                 .corner_radius(CornerRadius::same(24))
                 .inner_margin(Margin::symmetric(8, 12))
                 .show(ui, |ui| {
-                    ui.set_width(rail_w - 16.0);
-                    ui.spacing_mut().item_spacing.y = 6.0;
+                    ui.vertical(|ui| {
+                        ui.set_width(rail_w - 16.0);
+                        ui.spacing_mut().item_spacing.y = 6.0;
 
-                    header(ui);
+                        header(ui);
 
-                    let item_w = (rail_w - 16.0).max(56.0);
-                    let item_h = if self.expanded { 44.0 } else { 54.0 };
-                    let gap = 6.0;
+                        let item_w = (rail_w - 16.0).max(44.0);
+                        let item_h = if self.expanded { 44.0 } else { 48.0 };
 
-                    let anim_idx = animate_spring(
-                        ui,
-                        Id::unique((self.id_salt, "rail_slide")),
-                        *self.selected as f32,
-                        SpringConfig::SNAPPY,
-                    );
-
-                    // Paint active sliding pill behind items using previous origin.
-                    let list_top_id = Id::unique((self.id_salt, "rail_top_y"));
-                    let list_top_y = ui
-                        .ctx()
-                        .data(|d| d.get_temp::<f32>(list_top_id))
-                        .unwrap_or_else(|| ui.cursor().top());
-                    let first_top = ui.cursor().top();
-                    ui.ctx().data_mut(|d| d.insert_temp(list_top_id, first_top));
-
-                    let pill_y = list_top_y + anim_idx * (item_h + gap);
-                    let pill_r = Rect::from_min_size(
-                        pos2(ui.min_rect().left(), pill_y),
-                        vec2(item_w, item_h),
-                    );
-                    ui.painter().rect_filled(
-                        pill_r,
-                        CornerRadius::same(18),
-                        p.primary.gamma_multiply(0.14),
-                    );
-
-                    for (idx, item) in self.items.iter().enumerate() {
-                        let is_sel = *self.selected == idx;
-                        let (rect, mut resp) =
-                            ui.allocate_exact_size(vec2(item_w, item_h), Sense::click());
-                        resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-
-                        if resp.clicked() && *self.selected != idx {
-                            *self.selected = idx;
-                            changed = true;
-                        }
-
-                        if ui.is_rect_visible(rect) {
-                            let (pt, ht) = interaction_factors(ui, &resp);
-                            let draw_r = recoil_rect(rect, pt, 0.8);
-                            let rr = CornerRadius::same(18);
-                            if !is_sel {
-                                paint_state_overlay(ui, draw_r, rr, p, ht, 0.0);
+                        for (idx, item) in self.items.iter().enumerate() {
+                            let is_sel = *self.selected == idx;
+                            let (rect, mut resp) =
+                                ui.allocate_exact_size(vec2(item_w, item_h), Sense::click());
+                            resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                            if !self.expanded {
+                                resp = resp.on_hover_text(item.label);
                             }
-                            paint_touch_ripple(ui, draw_r, rr, p, &resp);
 
-                            let sel_t = animate_toggle(
-                                ui,
-                                resp.id.with("rail_item_sel"),
-                                is_sel,
-                                0.14,
-                                ease_release,
-                            );
-                            let fg = p.text_secondary.lerp_to_gamma(p.primary_high, sel_t);
-                            let ic_active = is_sel
-                                || resp.hovered()
-                                || resp.is_pointer_button_down_on();
+                            if resp.clicked() && *self.selected != idx {
+                                *self.selected = idx;
+                                changed = true;
+                            }
 
-                            if self.expanded {
-                                let ic_r = Rect::from_center_size(
-                                    pos2(draw_r.left() + 22.0, draw_r.center().y),
-                                    Vec2::splat(20.0),
+                            if ui.is_rect_visible(rect) {
+                                let (pt, ht) = interaction_factors(ui, &resp);
+                                let draw_r = recoil_rect(rect, pt, 0.8);
+                                let rr = CornerRadius::same(16);
+
+                                let sel_t = animate_toggle(
+                                    ui,
+                                    resp.id.with("rail_item_sel"),
+                                    is_sel,
+                                    0.14,
+                                    ease_release,
                                 );
-                                item.icon
-                                    .paint_for_state(ui, resp.id, ic_r, fg, ic_active);
-                                let lg = ui.painter().layout_no_wrap(
-                                    item.label.to_owned(),
-                                    font_id(
-                                        ui,
-                                        14.0,
-                                        if is_sel {
-                                            TwoUiFontWeight::SemiBold
-                                        } else {
-                                            TwoUiFontWeight::Medium
-                                        },
-                                    ),
-                                    fg,
-                                );
-                                ui.painter().galley(
-                                    pos2(draw_r.left() + 42.0, draw_r.center().y - lg.size().y * 0.5),
-                                    lg,
-                                    fg,
-                                );
-                                if let Some(b) = item.badge {
-                                    paint_badge(
-                                        ui,
-                                        pos2(draw_r.right() - 16.0, draw_r.center().y),
-                                        b,
+                                if sel_t > 0.001 {
+                                    ui.painter().rect_filled(
+                                        draw_r,
+                                        rr,
+                                        p.primary.gamma_multiply(0.14 * sel_t),
                                     );
                                 }
-                            } else {
-                                let ic_r = Rect::from_center_size(
-                                    pos2(draw_r.center().x, draw_r.top() + 19.0),
-                                    Vec2::splat(20.0),
-                                );
-                                item.icon
-                                    .paint_for_state(ui, resp.id, ic_r, fg, ic_active);
-                                if let Some(b) = item.badge {
-                                    paint_badge(
-                                        ui,
-                                        pos2(ic_r.right() + 4.0, ic_r.top() + 2.0),
-                                        b,
-                                    );
+                                if !is_sel {
+                                    paint_state_overlay(ui, draw_r, rr, p, ht, 0.0);
                                 }
-                                let lg = ui.painter().layout_no_wrap(
-                                    item.label.to_owned(),
-                                    font_id(
-                                        ui,
-                                        11.0,
-                                        if is_sel {
-                                            TwoUiFontWeight::SemiBold
-                                        } else {
-                                            TwoUiFontWeight::Medium
-                                        },
-                                    ),
-                                    fg,
-                                );
-                                ui.painter().galley(
-                                    pos2(
-                                        draw_r.center().x - lg.size().x * 0.5,
-                                        draw_r.bottom() - lg.size().y - 6.0,
-                                    ),
-                                    lg,
-                                    fg,
-                                );
-                            }
-                        }
+                                paint_touch_ripple(ui, draw_r, rr, p, &resp);
 
-                        resp.widget_info(|| {
-                            WidgetInfo::selected(Role::Tab, true, is_sel, item.label)
-                        });
-                        combined = Some(match combined.take() {
-                            Some(prev) => prev.union(resp),
-                            None => resp,
-                        });
-                    }
+                                let fg = p.text_secondary.lerp_to_gamma(p.primary_high, sel_t);
+                                let ic_active = is_sel
+                                    || resp.hovered()
+                                    || resp.is_pointer_button_down_on();
+
+                                if self.expanded {
+                                    let ic_r = Rect::from_center_size(
+                                        pos2(draw_r.left() + 22.0, draw_r.center().y),
+                                        Vec2::splat(20.0),
+                                    );
+                                    item.icon
+                                        .paint_for_state(ui, resp.id, ic_r, fg, ic_active);
+                                    let lg = ui.painter().layout_no_wrap(
+                                        item.label.to_owned(),
+                                        font_id(
+                                            ui,
+                                            14.0,
+                                            if is_sel {
+                                                TwoUiFontWeight::SemiBold
+                                            } else {
+                                                TwoUiFontWeight::Medium
+                                            },
+                                        ),
+                                        fg,
+                                    );
+                                    ui.painter().galley(
+                                        pos2(
+                                            draw_r.left() + 42.0,
+                                            draw_r.center().y - lg.size().y * 0.5,
+                                        ),
+                                        lg,
+                                        fg,
+                                    );
+                                    if let Some(b) = item.badge {
+                                        paint_badge(
+                                            ui,
+                                            pos2(draw_r.right() - 16.0, draw_r.center().y),
+                                            b,
+                                        );
+                                    }
+                                } else {
+                                    let ic_r = Rect::from_center_size(
+                                        draw_r.center(),
+                                        Vec2::splat(20.0),
+                                    );
+                                    item.icon
+                                        .paint_for_state(ui, resp.id, ic_r, fg, ic_active);
+                                    if let Some(b) = item.badge {
+                                        paint_badge(
+                                            ui,
+                                            pos2(ic_r.right() + 4.0, ic_r.top() + 2.0),
+                                            b,
+                                        );
+                                    }
+                                }
+                            }
+
+                            resp.widget_info(|| {
+                                WidgetInfo::selected(Role::Tab, true, is_sel, item.label)
+                            });
+                            combined = Some(match combined.take() {
+                                Some(prev) => prev.union(resp),
+                                None => resp,
+                            });
+                        }
+                    });
                 });
 
             let mut out = combined.expect("non-empty rail");

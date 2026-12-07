@@ -8,7 +8,7 @@ use egui_twoui_tokens::{
     recoil_rect, show_frosted_frame, theme_from_ctx, ElevationTier, SpringConfig, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
-    button::{TwoUiButton, TwoUiButtonStyle, TwoUiIconButton},
+    button::TwoUiIconButton,
     card::{paint_divider, DividerInset},
 };
 
@@ -274,7 +274,7 @@ impl<'a> FloatingPaneLayout<'a> {
                         let hdr_w = ui.available_width().max(180.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
-                            let drag_w = (hdr_w - 196.0).max(60.0);
+                            let drag_w = (hdr_w - 170.0).max(52.0);
                             let (drag_r, mut drag_resp) =
                                 ui.allocate_exact_size(vec2(drag_w, 32.0), Sense::click_and_drag());
                             now_dragging = drag_resp.dragged();
@@ -321,32 +321,30 @@ impl<'a> FloatingPaneLayout<'a> {
                                 p.text_primary,
                             );
 
-                            for (m, lbl) in [
-                                (FloatingPaneMode::Floating, "Float"),
-                                (FloatingPaneMode::Side, "Side"),
-                                (FloatingPaneMode::Bottom, "Bot"),
+                            for (m, icon, tip) in [
+                                (FloatingPaneMode::Floating, TwoUiIcon::PopupPlayer, "Floating"),
+                                (FloatingPaneMode::Side, TwoUiIcon::Drawer, "Side"),
+                                (FloatingPaneMode::Bottom, TwoUiIcon::Navigationbar, "Bottom"),
                             ] {
                                 let act = self.state.mode == m;
-                                if ui
-                                    .add(
-                                        TwoUiButton::new(lbl)
-                                            .style(if act {
-                                                TwoUiButtonStyle::Primary
-                                            } else {
-                                                TwoUiButtonStyle::Transparent
-                                            })
-                                            .min_size(vec2(38.0, 26.0))
-                                            .corner_radius(13),
-                                    )
-                                    .clicked()
-                                {
+                                let mut btn = TwoUiIconButton::new(icon)
+                                    .size(28.0)
+                                    .icon_size(16.0)
+                                    .selected(act)
+                                    .tooltip(tip);
+                                if act {
+                                    btn = btn
+                                        .fill(p.primary.gamma_multiply(0.16))
+                                        .tint(p.primary_high);
+                                }
+                                if ui.add(btn).clicked() {
                                     self.state.mode = m;
                                 }
                             }
 
                             if ui
                                 .add(
-                                    TwoUiIconButton::new(TwoUiIcon::ChevronDown)
+                                    TwoUiIconButton::new(TwoUiIcon::Minimize)
                                         .size(28.0)
                                         .icon_size(15.0)
                                         .tooltip("Minimize"),

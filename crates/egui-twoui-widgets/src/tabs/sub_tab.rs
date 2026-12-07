@@ -134,7 +134,8 @@ fn paint_sub_strip(
         x += *w + gap;
     }
 
-    if !pill_rects.is_empty() && ui.is_rect_visible(rect) {
+    let slide_pill = theme_from_ui(ui).effects.expressive_motion;
+    if slide_pill && !pill_rects.is_empty() && ui.is_rect_visible(rect) {
         let sel_r = pill_rects[(*selected).min(pill_rects.len() - 1)];
         match style {
             SubTabStyle::Pill => {
@@ -189,9 +190,39 @@ fn paint_sub_strip(
                 0.15,
                 ease_sine_out_80,
             );
+            let sel_t = animate_toggle(
+                ui,
+                Id::unique((id_salt, "sub_sel_c", i)),
+                is_sel,
+                0.15,
+                ease_release,
+            );
             let ind_rect = Rect::from_center_size(pill_rect.center(), pill_rect.size() * scale);
             let scaled_r =
                 CornerRadius::same(((f32::from(base_r) * scale).round() as u8).max(1));
+
+            if !slide_pill && sel_t > 0.001 {
+                match style {
+                    SubTabStyle::Pill => {
+                        ui.painter().rect_filled(
+                            ind_rect,
+                            scaled_r,
+                            p.surface_container.gamma_multiply(sel_t),
+                        );
+                    }
+                    SubTabStyle::DotLine => {
+                        let line_r = Rect::from_min_max(
+                            pos2(ind_rect.left() + 12.0, ind_rect.bottom() - 4.0),
+                            pos2(ind_rect.right() - 12.0, ind_rect.bottom() - 1.5),
+                        );
+                        ui.painter().rect_filled(
+                            line_r,
+                            CornerRadius::same(2),
+                            p.primary_high.gamma_multiply(sel_t),
+                        );
+                    }
+                }
+            }
 
             if hover_t > 0.001 && !is_sel {
                 ui.painter().rect_filled(
@@ -202,13 +233,6 @@ fn paint_sub_strip(
             }
             paint_touch_ripple(ui, ind_rect, scaled_r, p, &item_resp);
 
-            let sel_t = animate_toggle(
-                ui,
-                Id::unique((id_salt, "sub_sel_c", i)),
-                is_sel,
-                0.15,
-                ease_release,
-            );
             let target_sel_col = match style {
                 SubTabStyle::Pill => p.text_primary,
                 SubTabStyle::DotLine => p.primary_high,

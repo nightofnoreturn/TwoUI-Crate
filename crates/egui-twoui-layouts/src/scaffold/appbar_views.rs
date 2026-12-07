@@ -132,14 +132,41 @@ impl<'a> SuggestAppBar<'a> {
 
                     if self.model.primary_action.is_some() || self.model.secondary_action.is_some() {
                         ui.add_space(4.0);
+                        let btn_font = font_id_for(ui.ctx(), 14.5, TwoUiFontWeight::SemiBold);
+                        let sec_w = self.model.secondary_action.map_or(0.0, |s| {
+                            (ui.painter()
+                                .layout_no_wrap(s.to_owned(), btn_font.clone(), p.text_primary)
+                                .size()
+                                .x
+                                + 36.0)
+                                .max(104.0)
+                        });
+                        let pri_w = self.model.primary_action.map_or(0.0, |s| {
+                            (ui.painter()
+                                .layout_no_wrap(s.to_owned(), btn_font, p.text_primary)
+                                .size()
+                                .x
+                                + 36.0)
+                                .max(116.0)
+                        });
+                        let gap_w = if self.model.secondary_action.is_some()
+                            && self.model.primary_action.is_some()
+                        {
+                            10.0
+                        } else {
+                            0.0
+                        };
+                        let total_btn_w = sec_w + pri_w + gap_w;
                         ui.horizontal(|ui| {
+                            let pad = ((ui.available_width() - total_btn_w) * 0.5).max(0.0);
+                            ui.add_space(pad);
                             ui.spacing_mut().item_spacing.x = 10.0;
                             if let Some(sec) = self.model.secondary_action {
                                 if ui
                                     .add(
                                         TwoUiButton::new(sec)
                                             .style(TwoUiButtonStyle::Default)
-                                            .min_size(vec2(104.0, 38.0)),
+                                            .min_size(vec2(sec_w, 38.0)),
                                     )
                                     .clicked()
                                 {
@@ -148,10 +175,7 @@ impl<'a> SuggestAppBar<'a> {
                             }
                             if let Some(pri) = self.model.primary_action {
                                 if ui
-                                    .add(
-                                        TwoUiButton::primary(pri)
-                                            .min_size(vec2(124.0, 38.0)),
-                                    )
+                                    .add(TwoUiButton::primary(pri).min_size(vec2(pri_w, 38.0)))
                                     .clicked()
                                 {
                                     out.action_clicked = Some(0);
@@ -215,43 +239,46 @@ impl<'a> ViewPagerAppBar<'a> {
 
             if self.pages.len() > 1 {
                 ui.add_space(6.0);
+                let n = self.pages.len();
+                let dots_w = (n.saturating_sub(1) as f32) * 18.0 + 24.0;
+                let row_w = 28.0 + 12.0 + dots_w + 12.0 + 28.0;
                 let pager_resp = ui
-                    .vertical_centered(|ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 12.0;
-                            if ui
-                                .add_enabled(
-                                    *self.current_page > 0,
-                                    TwoUiIconButton::new(TwoUiIcon::Back)
-                                        .size(28.0)
-                                        .icon_size(14.0)
-                                        .tooltip("Previous"),
-                                )
-                                .clicked()
-                            {
-                                *self.current_page = self.current_page.saturating_sub(1);
-                            }
-
-                            TwoUiPageIndicator::new(
-                                "vp_appbar_dots",
-                                self.pages.len(),
-                                self.current_page,
+                    .horizontal(|ui| {
+                        let pad = ((ui.available_width() - row_w) * 0.5).max(0.0);
+                        ui.add_space(pad);
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        if ui
+                            .add_enabled(
+                                *self.current_page > 0,
+                                TwoUiIconButton::new(TwoUiIcon::Back)
+                                    .size(28.0)
+                                    .icon_size(14.0)
+                                    .tooltip("Previous"),
                             )
-                            .show(ui);
+                            .clicked()
+                        {
+                            *self.current_page = self.current_page.saturating_sub(1);
+                        }
 
-                            if ui
-                                .add_enabled(
-                                    *self.current_page + 1 < self.pages.len(),
-                                    TwoUiIconButton::new(TwoUiIcon::ChevronRight)
-                                        .size(28.0)
-                                        .icon_size(14.0)
-                                        .tooltip("Next"),
-                                )
-                                .clicked()
-                            {
-                                *self.current_page = (*self.current_page + 1).min(self.pages.len() - 1);
-                            }
-                        });
+                        TwoUiPageIndicator::new(
+                            "vp_appbar_dots",
+                            self.pages.len(),
+                            self.current_page,
+                        )
+                        .show(ui);
+
+                        if ui
+                            .add_enabled(
+                                *self.current_page + 1 < self.pages.len(),
+                                TwoUiIconButton::new(TwoUiIcon::ChevronRight)
+                                    .size(28.0)
+                                    .icon_size(14.0)
+                                    .tooltip("Next"),
+                            )
+                            .clicked()
+                        {
+                            *self.current_page = (*self.current_page + 1).min(self.pages.len() - 1);
+                        }
                     })
                     .response;
 

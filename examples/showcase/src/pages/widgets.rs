@@ -267,36 +267,34 @@ impl ShowcaseApp {
         CardSection::new().show(ui, |ui| {
             ui.add(CardItem::new("CardItemView"));
             ui.add(
-                CardItem::new("CardItemView with Chevron")
-                    .summary("Subtext description")
+                CardItem::new("CardItem with Chevron")
                     .badge("N")
                     .chevron()
                     .top_divider(true),
             );
-            SwitchItem::new(&mut self.separate_switch_val, "Separate SwitchItemView")
-                .summary_states("Tap body or switch independently", "Off")
+            SwitchItem::new(&mut self.separate_switch_val, "Separate SwitchItem")
+                .summary_states("On", "Off")
                 .separate_switch(true)
                 .user_updatable_summary(true)
                 .top_divider(true)
                 .show(ui);
             ui.add(
-                CardItem::new("CardItemView with Icon")
+                CardItem::new("CardItem with Icon")
                     .icon(TwoUiIcon::Star)
                     .icon_tint(theme_from_ui(ui).palette.primary_high)
                     .trailing_text("Detail")
                     .full_width_divider(true)
                     .top_divider(true),
             );
-            SwitchItem::new(&mut self.icon_switch_val, "SwitchItemView with Icon")
+            SwitchItem::new(&mut self.icon_switch_val, "SwitchItem with Icon")
                 .icon(TwoUiIcon::Bell)
-                .summary_states("Notifications active", "Muted")
+                .summary_states("On", "Muted")
                 .user_updatable_summary(true)
                 .top_divider(true)
                 .show(ui);
             ui.add(
-                CheckBoxItem::new(&mut self.card_check_val, "CheckBoxItemView")
+                CheckBoxItem::new(&mut self.card_check_val, "CheckBoxItem")
                     .icon(TwoUiIcon::Bookmark)
-                    .summary("Desktop row checkbox with state animation")
                     .top_divider(true),
             );
             for i in 0..3 {
@@ -315,51 +313,47 @@ impl ShowcaseApp {
             }
         });
 
-        SectionHeader::new("Dialogs, SuggestiveDialog, Sheets & SnackBar").show(ui);
+        SectionHeader::new("Dialogs & Overlays").show(ui);
         CardSection::new()
             .inner_margin(Margin::symmetric(20, 16))
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                    if ui.add(TwoUiButton::new("Show Dialog")).clicked() {
+                    if ui.add(TwoUiButton::new("Dialog")).clicked() {
                         self.dialog_open = true;
                     }
-                    if ui.add(TwoUiButton::primary("Show SuggestiveDialog")).clicked() {
+                    if ui.add(TwoUiButton::primary("Suggestive")).clicked() {
                         self.suggestive_dialog_open = true;
                     }
-                    if ui.add(TwoUiButton::new("Show GridMenu")).clicked() {
+                    if ui.add(TwoUiButton::new("Grid Menu")).clicked() {
                         self.grid_menu_open = true;
                     }
-                    if ui.add(TwoUiButton::new("Show ProgressDialog")).clicked() {
+                    if ui.add(TwoUiButton::new("Progress")).clicked() {
                         self.progress_dlg_open = true;
                         self.progress_dlg_until = Some(now + 2.5);
                     }
-                    let po_btn = ui.add(TwoUiButton::new("Show PopOver"));
-                    TwoUiTooltip::new("Anchored frosted popover with Enter/Exit animation")
-                        .title("PopOver")
-                        .shortcut("Esc to close")
-                        .show_for(ui, &po_btn);
+                    let po_btn = ui.add(TwoUiButton::new("PopOver"));
+                    TwoUiTooltip::new("Esc to close").show_for(ui, &po_btn);
                     if po_btn.clicked() {
                         self.popover_anchor = po_btn.rect;
                         self.popover_open = !self.popover_open;
                     }
-                    if ui.add(TwoUiButton::new("Show BottomSheet")).clicked() {
+                    if ui.add(TwoUiButton::new("Bottom Sheet")).clicked() {
                         self.bottom_sheet_open = true;
                     }
-                    let tip_btn = ui.add(TwoUiButton::new("Show TipPopup"));
+                    let tip_btn = ui.add(TwoUiButton::new("Tip Popup"));
                     if tip_btn.clicked() {
                         self.tip_anchor = tip_btn.rect.center_top();
                         self.tip_popup_open = !self.tip_popup_open;
                     }
-                    if ui.add(TwoUiButton::new("Show Toast")).clicked() {
-                        self.toast
-                            .show_message(ui.ctx(), "TwoUI Toast!", 2.2);
+                    if ui.add(TwoUiButton::new("Toast")).clicked() {
+                        self.toast.show_message(ui.ctx(), "Saved", 2.0);
                     }
-                    if ui.add(TwoUiButton::outline("Suggestive SnackBar")).clicked() {
+                    if ui.add(TwoUiButton::outline("SnackBar")).clicked() {
                         self.snackbar
-                            .show_message(ui.ctx(), "Changes saved to workspace", Some("Undo"));
+                            .show_message(ui.ctx(), "Changes saved", Some("Undo"));
                     }
-                    let ctx_btn = ui.add(TwoUiButton::outline("Right-Click Context Menu"));
+                    let ctx_btn = ui.add(TwoUiButton::outline("Context Menu"));
                     self.ctx_menu.attach_to(&ctx_btn);
                     if ctx_btn.clicked() {
                         self.ctx_menu.open_at(ctx_btn.rect.left_bottom());

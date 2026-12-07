@@ -60,17 +60,7 @@ impl Page {
     }
 
     pub(crate) fn subtitle(self) -> Option<&'static str> {
-        match self {
-            Self::Progress => Some("Determinate, indeterminate, and gradient indicators"),
-            Self::SeekBars => Some("Standard, expand, stepped, overlap, and vertical sliders"),
-            Self::Pickers => Some("Number, time, calendar, week, sleep, and color pickers"),
-            Self::QrCode => Some("QR cards and live encoder"),
-            Self::Navigation => Some("Tabs, floating capsules, bottom bars, and action dividers"),
-            Self::RecyclerViews => Some("Icons, index rail, multi-select, contacts, and app lists"),
-            Self::Widgets => Some("Buttons, chips, search bars, list items, and dialogs"),
-            Self::Preferences => Some("Theme controls, typography, tips, and preference cards"),
-            Self::AppInfo => None,
-        }
+        None
     }
 }
 

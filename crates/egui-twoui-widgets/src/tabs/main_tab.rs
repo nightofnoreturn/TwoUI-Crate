@@ -105,7 +105,8 @@ impl<'a> MainTabBar<'a> {
         let slot_w = inner.width() / slot_count as f32;
         let (sel_pill_fill, active_fg, idle_fg) = floating_capsule_colors(p, dark);
 
-        if ui.is_rect_visible(rect) {
+        let slide_pill = theme.effects.expressive_motion;
+        if slide_pill && ui.is_rect_visible(rect) {
             let active_slot = if has_overflow && *self.selected >= visible_count {
                 visible_count
             } else {
@@ -149,6 +150,13 @@ impl<'a> MainTabBar<'a> {
                     ease_release,
                 );
                 let paint_r = recoil_rect(slot_rect, press_t, 0.6);
+                if !slide_pill && sel_t > 0.001 {
+                    ui.painter().rect_filled(
+                        slot_rect,
+                        inner_r,
+                        sel_pill_fill.gamma_multiply(sel_t),
+                    );
+                }
                 paint_touch_ripple(ui, slot_rect, inner_r, p, &r);
 
                 let fg = idle_fg
@@ -195,6 +203,13 @@ impl<'a> MainTabBar<'a> {
                     ease_release,
                 );
                 let paint_r = recoil_rect(more_rect, press_t, 0.6);
+                if !slide_pill && sel_t > 0.001 {
+                    ui.painter().rect_filled(
+                        more_rect,
+                        inner_r,
+                        sel_pill_fill.gamma_multiply(sel_t),
+                    );
+                }
                 paint_touch_ripple(ui, more_rect, inner_r, p, &more_resp);
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, hover_t * 0.45 * (1.0 - sel_t))

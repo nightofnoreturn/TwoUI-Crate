@@ -1,6 +1,6 @@
 use egui::{
-    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, Rect, Response, Sense, Ui,
-    UiBuilder,
+    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Layout, Margin, Rect, Response,
+    ScrollArea, Sense, Ui, UiBuilder,
 };
 use egui_twoui_tokens::{interaction_factors, theme_from_ui};
 
@@ -153,7 +153,12 @@ impl<'a> ResponsivePaneLayout<'a> {
                 .layout(Layout::top_down(Align::LEFT)),
         );
         master_ui.set_clip_rect(master_rect.shrink2(vec2(6.0, 6.0)));
-        master(master_ui.by_ref());
+        ScrollArea::vertical()
+            .id_salt((self.id_salt, "master_scroll"))
+            .auto_shrink([false, false])
+            .show(&mut master_ui, |ui| {
+                master(ui);
+            });
 
         let mut detail_ui = ui.new_child(
             UiBuilder::new()
@@ -161,7 +166,12 @@ impl<'a> ResponsivePaneLayout<'a> {
                 .layout(Layout::top_down(Align::LEFT)),
         );
         detail_ui.set_clip_rect(detail_rect.shrink2(vec2(6.0, 6.0)));
-        detail(detail_ui.by_ref());
+        ScrollArea::vertical()
+            .id_salt((self.id_salt, "detail_scroll"))
+            .auto_shrink([false, false])
+            .show(&mut detail_ui, |ui| {
+                detail(ui);
+            });
 
         if self.resizable {
             let split_id = egui::Id::unique((self.id_salt, "resp_pane_split"));

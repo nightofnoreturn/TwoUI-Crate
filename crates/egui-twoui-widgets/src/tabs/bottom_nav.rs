@@ -174,7 +174,8 @@ impl<'a> BottomNavBar<'a> {
         let item_w = inner.width() / slot_count as f32;
         let (sel_pill_fill, active_fg, idle_fg) = floating_capsule_colors(p, dark);
 
-        if ui.is_rect_visible(rect) {
+        let slide_pill = theme.effects.expressive_motion;
+        if slide_pill && ui.is_rect_visible(rect) {
             let selected_slot_r = Rect::from_min_size(
                 pos2(inner.left() + (*self.selected) as f32 * item_w, inner.top()),
                 vec2(item_w, inner.height()),
@@ -215,6 +216,13 @@ impl<'a> BottomNavBar<'a> {
                 );
                 let (pt, ht) = interaction_factors(ui, &r);
                 let pr = recoil_rect(slot_r, pt, 0.6);
+                if !slide_pill && sel_t > 0.001 {
+                    ui.painter().rect_filled(
+                        slot_r,
+                        inner_r,
+                        sel_pill_fill.gamma_multiply(sel_t),
+                    );
+                }
                 paint_touch_ripple(ui, slot_r, inner_r, p, &r);
 
                 let fg = idle_fg

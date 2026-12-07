@@ -136,9 +136,8 @@ impl ShowcaseApp {
         TwoUiPopOver::new("demo_popover")
             .position(PopOverPosition::BottomCenter)
             .show(ctx, self.popover_anchor, &mut self.popover_open, |ui| {
-                ui.label("Anchored borderless frosted PopOver!");
-                ui.add_space(6.0);
-                ui.add(CardItem::new("Desktop Settings").icon(TwoUiIcon::Settings));
+                ui.add(CardItem::new("Settings").icon(TwoUiIcon::Settings));
+                ui.add(CardItem::new("Share").icon(TwoUiIcon::Share).top_divider(true));
             });
 
         let ctx_entries = [
@@ -168,7 +167,7 @@ impl ShowcaseApp {
         }
 
         if let Some(action_idx) = TwoUiDialog::new("demo_dialog", "Reset Settings?")
-            .body("Modal dialog with rounded corners, pill buttons, and optional checkbox.")
+            .body("All preferences will return to their defaults.")
             .single_choice_option(&mut self.dialog_dont_show_again, "Don't ask again")
             .action(DialogAction::cancel("Cancel"))
             .action(DialogAction::destructive("Reset"))
@@ -198,8 +197,6 @@ impl ShowcaseApp {
             ctx,
             &mut self.bottom_sheet_open,
             |ui| {
-                ui.label("Anchored bottom sheet with top rounded corners and drag handle.");
-                ui.add_space(12.0);
                 CardSection::new()
                     .fill(theme.palette.surface_container)
                     .show(ui, |ui| {
@@ -225,7 +222,7 @@ impl ShowcaseApp {
             },
         );
 
-        if TwoUiTipPopup::new("demo_tip_popup", "TipPopup floats with an action button!")
+        if TwoUiTipPopup::new("demo_tip_popup", "Tap to dismiss")
             .action("OK")
             .show(ctx, self.tip_anchor, &mut self.tip_popup_open)
         {
@@ -237,36 +234,28 @@ impl ShowcaseApp {
         }
 
         let content_bounds = ctx.content_rect();
-        TwoUiSideSheet::new("demo_side_sheet", "Inspector SideSheet")
+        TwoUiSideSheet::new("demo_side_sheet", "Inspector")
             .edge(SideSheetEdge::Right)
             .width(340.0)
             .show(ctx, &mut self.side_sheet_open, |ui| {
-                ui.add(
-                    OnboardingTipsItem::new("Desktop SideSheet")
-                        .icon(TwoUiIcon::Apps)
-                        .summary("Frosted right-edge panel with smooth slide enter/exit, backdrop scrim, and Esc dismiss."),
-                );
-                ui.add_space(8.0);
                 CardSection::new()
                     .fill(theme.palette.surface_container)
                     .show(ui, |ui| {
-                        SwitchItem::new(&mut self.dark_mode, "Dark Theme").show(ui);
-                        ui.add(CheckBoxItem::new(&mut self.card_check_val, "Pin Inspector").top_divider(true));
+                        SwitchItem::new(&mut self.dark_mode, "Dark mode").show(ui);
+                        ui.add(CheckBoxItem::new(&mut self.card_check_val, "Pin").top_divider(true));
                     });
             });
 
         FloatingPaneLayout::new("demo_floating_pane", &mut self.floating_pane)
             .title("Floating Pane")
             .show(ctx, content_bounds, |ui| {
-                ui.label("Switch between Floating, Side, or Bottom modes — or drag near right/bottom edges to dock.");
-                ui.add_space(8.0);
                 CardSection::new()
                     .fill(theme.palette.surface_container)
                     .show(ui, |ui| {
-                        ui.add(CardItem::new("Floating Mode").icon(TwoUiIcon::Apps));
+                        ui.add(CardItem::new("Notes").icon(TwoUiIcon::Edit));
                         ui.add(
-                            CardItem::new("Resize Corner")
-                                .summary("Drag bottom-right grip when floating")
+                            CardItem::new("Shortcuts")
+                                .icon(TwoUiIcon::Apps)
                                 .top_divider(true),
                         );
                     });
