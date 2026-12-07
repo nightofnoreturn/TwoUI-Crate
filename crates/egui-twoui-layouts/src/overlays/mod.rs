@@ -7,6 +7,7 @@ mod extra_dialogs;
 mod picker_dialog;
 mod popover_tooltip;
 mod popup_menu;
+mod preference_items;
 mod suggestive_dialog;
 mod tip_toast;
 
@@ -21,6 +22,10 @@ pub use picker_dialog::{
 };
 pub use popover_tooltip::{compute_popover_pos, PopOverPosition, TwoUiPopOver, TwoUiTooltip};
 pub use popup_menu::{clamp_popup_pos, PopupMenuEntry, TwoUiContextMenuState, TwoUiPopupMenu};
+pub use preference_items::{
+    summarize_multi_select, ColorPickerItem, EditTextItem, ListPreferenceItem, MultiSelectItem,
+    SeekBarItem,
+};
 pub use suggestive_dialog::TwoUiSuggestiveDialog;
 pub use tip_toast::{TwoUiTipPopup, TwoUiToastState};
 

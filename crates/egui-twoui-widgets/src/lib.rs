@@ -20,14 +20,20 @@ pub use button::{
     TwoUiSwitchBar,
 };
 pub use card::{
-    paint_divider, CardItem, CardSection, CheckBoxItem, DividerInset, TwoUiPreferenceCaption,
-    RadioItem, RelativeLinksCard, SectionHeader, SuggestionCard, SwitchItem, TipsCard,
+    paint_divider, BottomTipView, CardItem, CardSection, CheckBoxItem, DividerInset,
+    ExpandableCard, HorizontalRadioGroup, HorizontalRadioItem, OnboardingTipsItem,
+    TwoUiPreferenceCaption, RadioItem, RelativeLinksCard, SectionHeader, SuggestionCard,
+    SwitchItem, TipsCard,
 };
 pub use controls::{
     paint_badge, snap_rating, TwoUiCheckBox, TwoUiRadioButton, TwoUiRatingBar, TwoUiSwitch,
     TwoUiToggleButton,
 };
-pub use extras::{TwoUiActionModeBar, TwoUiIndexScroll, TwoUiSnackBarState};
+pub use extras::{
+    thumb_geometry, AppPickerEntry, AppPickerMode, AppPickerResponse, MultiSelector,
+    TwoUiActionModeBar, TwoUiAppPicker, TwoUiFastScroller, TwoUiGoToTopButton, TwoUiIndexScroll,
+    TwoUiSnackBarState,
+};
 pub use input::{
     filter_suggestions, SearchHighlighter, TwoUiAutoComplete, TwoUiAutoCompleteResponse,
     TwoUiDropdown, TwoUiSearchBar, TwoUiTextField, TwoUiTextFieldResponse,

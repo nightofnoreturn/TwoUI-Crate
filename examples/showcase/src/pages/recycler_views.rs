@@ -232,154 +232,135 @@ impl ShowcaseApp {
     fn render_rv_apps_tab(&mut self, ui: &mut Ui) {
         let picker_modes = ["List", "CheckBox", "Switch", "Grid"];
         SubTabBar::new("app_picker_modes", &picker_modes, &mut self.app_picker_mode_idx).show(ui);
-        ui.add_space(10.0);
+        ui.add_space(8.0);
 
-        if self.app_picker_mode_idx == 3 {
-            let now = ui.input(|i| i.time);
-            CardSection::new()
-                .inner_margin(Margin::symmetric(16, 16))
-                .show(ui, |ui| {
-                    let p = theme_from_ui(ui).palette;
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
-                        for app in &mut self.apps {
-                            let (cell_r, resp) =
-                                ui.allocate_exact_size(vec2(104.0, 104.0), Sense::click());
-                            if resp.clicked() {
-                                app.selected = !app.selected;
-                            }
-                            if ui.is_rect_visible(cell_r) {
-                                let (pt, ht) = interaction_factors(ui, &resp);
-                                let paint_r = recoil_rect(cell_r, pt, 1.2);
-                                let bg = if app.selected {
-                                    p.primary.gamma_multiply(0.18)
-                                } else {
-                                    p.surface_container
-                                };
-                                ui.painter()
-                                    .rect_filled(paint_r, CornerRadius::same(18), bg);
-                                paint_state_overlay(
-                                    ui,
-                                    paint_r,
-                                    CornerRadius::same(18),
-                                    &p,
-                                    ht,
-                                    pt,
-                                );
-                                if app.selected {
-                                    let badge_c = pos2(paint_r.right() - 14.0, paint_r.top() + 14.0);
-                                    ui.painter().circle_filled(badge_c, 7.5, p.primary);
-                                    TwoUiIcon::Check.paint(
-                                        ui,
-                                        egui::Rect::from_center_size(badge_c, Vec2::splat(9.5)),
-                                        p.on_primary,
-                                    );
-                                }
-                                let icon_active = app.selected
-                                    || resp.hovered()
-                                    || resp.is_pointer_button_down_on();
-                                app.icon.for_state(icon_active).paint(
-                                    ui,
-                                    egui::Rect::from_center_size(
-                                        paint_r.center() - vec2(0.0, 11.0),
-                                        Vec2::splat(32.0),
-                                    ),
-                                    p.primary_high,
-                                );
-
-                                let base_clip = egui::Rect::from_min_max(
-                                    pos2(cell_r.left() + 8.0, paint_r.bottom() - 29.0),
-                                    pos2(cell_r.right() - 8.0, paint_r.bottom() - 8.0),
-                                );
-                                let galley = ui.painter().layout_no_wrap(
-                                    app.name.to_owned(),
-                                    FontId::new(11.5, FontFamily::Proportional),
-                                    p.text_primary,
-                                );
-                                let text_w = galley.size().x;
-                                let text_h = galley.size().y;
-                                let avail_w = base_clip.width().max(1.0);
-                                let text_x = if text_w <= avail_w {
-                                    base_clip.center().x - text_w * 0.5
-                                } else {
-                                    ui.ctx().request_repaint();
-                                    let overflow = text_w - avail_w;
-                                    let speed = 26.0_f64;
-                                    let travel_t = (f64::from(overflow) / speed).max(0.1);
-                                    let pause_t = 1.0_f64;
-                                    let half_cycle = pause_t + travel_t + pause_t;
-                                    let phase = now % (half_cycle * 2.0);
-                                    let u = if phase < half_cycle {
-                                        ((phase - pause_t) / travel_t).clamp(0.0, 1.0)
-                                    } else {
-                                        let rev = phase - half_cycle;
-                                        (1.0 - (rev - pause_t) / travel_t).clamp(0.0, 1.0)
-                                    };
-                                    base_clip.left() - overflow * (u as f32)
-                                };
-                                let clip_rect = base_clip.intersect(paint_r.shrink2(vec2(6.0, 4.0)));
-                                ui.painter().with_clip_rect(clip_rect).galley(
-                                    pos2(text_x, base_clip.center().y - text_h * 0.5),
-                                    galley,
-                                    p.text_primary,
-                                );
-                            }
-                        }
-                    });
-                });
-        } else {
-            CardSection::new().show(ui, |ui| {
-                let p = theme_from_ui(ui).palette;
-                for (idx, app) in self.apps.iter_mut().enumerate() {
-                    if idx > 0 {
-                        paint_divider(ui, DividerInset::WithLeading);
-                    }
-                    ui.allocate_ui_with_layout(
-                        vec2(ui.available_width().max(160.0), 60.0),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
-                            ui.add_space(16.0);
-                            app.icon.show(ui, 26.0, p.primary_high);
-                            ui.add_space(12.0);
-                            let text_w = (ui.available_width() - 78.0).max(60.0);
-                            let (tr, _) = ui.allocate_exact_size(vec2(text_w, 48.0), Sense::hover());
-                            let name_g = ui.painter().layout_no_wrap(
-                                app.name.to_owned(),
-                                FontId::new(15.0, FontFamily::Proportional),
-                                p.text_primary,
-                            );
-                            let pkg_g = ui.painter().layout_no_wrap(
-                                app.package.to_owned(),
-                                FontId::new(12.0, FontFamily::Proportional),
-                                p.text_muted,
-                            );
-                            let bh = name_g.size().y + 2.0 + pkg_g.size().y;
-                            let ty = tr.center().y - bh * 0.5;
-                            let nh = name_g.size().y;
-                            ui.painter()
-                                .with_clip_rect(tr)
-                                .galley(pos2(tr.left(), ty), name_g, p.text_primary);
-                            ui.painter().with_clip_rect(tr).galley(
-                                pos2(tr.left(), ty + nh + 2.0),
-                                pkg_g,
-                                p.text_muted,
-                            );
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                ui.add_space(14.0);
-                                match self.app_picker_mode_idx {
-                                    1 => {
-                                        ui.add(TwoUiCheckBox::new(&mut app.selected));
-                                    }
-                                    2 => {
-                                        ui.add(TwoUiSwitch::new(&mut app.selected));
-                                    }
-                                    _ => {}
-                                }
-                            });
-                        },
-                    );
-                }
-            });
+        let had_q = !self.app_search.is_empty();
+        let (_, back) = TwoUiSearchBar::new(&mut self.app_search)
+            .hint("Filter apps (Ctrl+Click / Shift+Click / Right-Click)...")
+            .show_back_button(had_q)
+            .show(ui);
+        if back {
+            self.app_search.clear();
         }
+        ui.add_space(8.0);
+
+        let filtered_indices: Vec<usize> = {
+            let q = self.app_search.trim().to_ascii_lowercase();
+            self.apps
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| q.is_empty() || a.name.to_ascii_lowercase().contains(&q))
+                .map(|(i, _)| i)
+                .collect()
+        };
+
+        let entries: Vec<AppPickerEntry<'_>> = filtered_indices
+            .iter()
+            .map(|&i| {
+                let a = &self.apps[i];
+                AppPickerEntry::new(a.name, a.package, a.icon)
+            })
+            .collect();
+        let mut sel_buf: Vec<bool> = filtered_indices
+            .iter()
+            .map(|&i| self.apps[i].selected)
+            .collect();
+
+        let mode = match self.app_picker_mode_idx {
+            0 => AppPickerMode::List,
+            1 => AppPickerMode::CheckBox,
+            2 => AppPickerMode::Switch,
+            _ => AppPickerMode::Grid,
+        };
+
+        let container_rect = ui.clip_rect();
+        let main_w = (ui.available_width() - 32.0).max(180.0);
+        ui.vertical(|ui| {
+            ui.set_width(main_w);
+            let resp = TwoUiAppPicker::new("rv_apps_picker", &entries, &mut sel_buf)
+                .mode(mode)
+                .selector(&mut self.app_selector)
+                .search_query(&self.app_search)
+                .show(ui);
+            if resp.changed {
+                for (local_i, &real_i) in filtered_indices.iter().enumerate() {
+                    self.apps[real_i].selected = sel_buf[local_i];
+                }
+            }
+            if let Some((local_i, pos)) = resp.secondary_clicked {
+                self.app_ctx_target = filtered_indices.get(local_i).copied();
+                self.app_ctx_menu.open_at(pos);
+            }
+        });
+
+        let scroller_pos = pos2(
+            (container_rect.right() - 30.0).max(container_rect.left() + 120.0),
+            container_rect.top() + 92.0,
+        );
+        let section_hint = format!(
+            "{} / {} selected",
+            MultiSelector::selected_count(&sel_buf),
+            entries.len()
+        );
+        Area::new(Id::unique("rv_apps_fast_scroller_area"))
+            .fixed_pos(scroller_pos)
+            .movable(false)
+            .constrain(false)
+            .order(Order::Middle)
+            .show(ui.ctx(), |ui| {
+                TwoUiFastScroller::new("rv_apps_fs", &mut self.fast_scroll_frac)
+                    .visible_ratio(0.32)
+                    .height(220.0)
+                    .section_label(section_hint)
+                    .show(ui);
+            });
+
+        let selected_all_flag = MultiSelector::all_selected(&sel_buf);
+        let ctx_items = [
+            PopupMenuEntry::action("toggle_sel", "Toggle Selection")
+                .icon(TwoUiIcon::Check)
+                .shortcut("Space"),
+            PopupMenuEntry::action("sel_all", "Select All")
+                .icon(TwoUiIcon::Apps)
+                .checked(selected_all_flag),
+            PopupMenuEntry::divider(),
+            PopupMenuEntry::action("clear_sel", "Clear All")
+                .icon(TwoUiIcon::Close)
+                .destructive(true),
+        ];
+        if let Some(cmd) =
+            TwoUiPopupMenu::new("rv_app_ctx", &ctx_items).show(ui.ctx(), &mut self.app_ctx_menu)
+        {
+            match cmd.as_str() {
+                "toggle_sel" => {
+                    if let Some(idx) = self.app_ctx_target {
+                        self.apps[idx].selected = !self.apps[idx].selected;
+                    }
+                }
+                "sel_all" => {
+                    for &idx in &filtered_indices {
+                        self.apps[idx].selected = true;
+                    }
+                }
+                "clear_sel" => {
+                    for app in &mut self.apps {
+                        app.selected = false;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if TwoUiGoToTopButton::new("rv_apps_top", self.show_go_top && entries.len() >= 4)
+            .bottom_offset(78.0)
+            .right_offset(36.0)
+            .show(ui.ctx(), container_rect)
+        {
+            self.fast_scroll_frac = 0.0;
+            self.toast
+                .show_message(ui.ctx(), "Scrolled to top", 1.3);
+        }
+
+        ui.add_space(72.0);
     }
 }

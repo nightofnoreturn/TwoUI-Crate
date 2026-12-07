@@ -1,14 +1,21 @@
-//! Grouped cards, preference rows, tips, suggestions, and related links.
+//! Grouped cards, preference rows, expandable accordions, horizontal radio choices, tips,
+//! suggestions, and related links.
 
+mod expandable;
+mod horizontal_radio;
 mod item;
 mod links;
 mod section;
+mod tips_extra;
 mod tips_suggestion;
 mod toggle_items;
 
+pub use expandable::ExpandableCard;
+pub use horizontal_radio::{HorizontalRadioGroup, HorizontalRadioItem};
 pub use item::CardItem;
 pub use links::RelativeLinksCard;
 pub use section::{paint_divider, CardSection, DividerInset, TwoUiPreferenceCaption, SectionHeader};
+pub use tips_extra::{BottomTipView, OnboardingTipsItem};
 pub use tips_suggestion::{SuggestionCard, SuggestionCardResponse, TipsCard, TipsCardResponse};
 pub use toggle_items::{CheckBoxItem, RadioItem, SwitchItem, SwitchItemResponse};
 

@@ -95,6 +95,12 @@ pub(crate) struct ShowcaseApp {
     pub(crate) contacts_refresh_until: Option<f64>,
     pub(crate) app_picker_mode_idx: usize,
     pub(crate) apps: Vec<AppRowItem>,
+    pub(crate) app_selector: MultiSelector,
+    pub(crate) app_search: String,
+    pub(crate) app_ctx_menu: TwoUiContextMenuState,
+    pub(crate) app_ctx_target: Option<usize>,
+    pub(crate) fast_scroll_frac: f32,
+    pub(crate) show_go_top: bool,
 
     // Widgets page state
     pub(crate) master_switch: bool,
@@ -132,6 +138,11 @@ pub(crate) struct ShowcaseApp {
     pub(crate) pref_check: bool,
     pub(crate) pref_text: String,
     pub(crate) pref_list_idx: usize,
+    pub(crate) horiz_radio_idx: usize,
+    pub(crate) pref_color: Color32,
+    pub(crate) pref_multi: [bool; 4],
+    pub(crate) pref_seek_dlg: f32,
+    pub(crate) exp_card_open: bool,
 
     // AppInfo state
     pub(crate) custom_about_style: bool,
@@ -240,6 +251,12 @@ impl ShowcaseApp {
             contacts_refresh_until: None,
             app_picker_mode_idx: 1,
             apps: sample_apps(),
+            app_selector: MultiSelector::new(),
+            app_search: String::new(),
+            app_ctx_menu: TwoUiContextMenuState::new(),
+            app_ctx_target: None,
+            fast_scroll_frac: 0.25,
+            show_go_top: true,
 
             master_switch: true,
             master_busy_until: None,
@@ -275,6 +292,11 @@ impl ShowcaseApp {
             pref_check: true,
             pref_text: "TwoUI Desktop".to_owned(),
             pref_list_idx: 0,
+            horiz_radio_idx: 1,
+            pref_color: initial_accent,
+            pref_multi: [true, false, true, false],
+            pref_seek_dlg: 65.0,
+            exp_card_open: true,
 
             custom_about_style: false,
             update_state: AppUpdateState::UpdateAvailable,

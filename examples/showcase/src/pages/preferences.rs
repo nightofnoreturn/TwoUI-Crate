@@ -232,6 +232,82 @@ impl ShowcaseApp {
                 });
         });
 
+        SectionHeader::new("Horizontal Radio & Dialog Preferences").show(ui);
+        CardSection::new().show(ui, |ui| {
+            let density_choices = [
+                HorizontalRadioItem::new("Compact")
+                    .subtitle("Dense desktop")
+                    .icon(TwoUiIcon::List),
+                HorizontalRadioItem::new("Balanced")
+                    .subtitle("Default")
+                    .icon(TwoUiIcon::Apps),
+                HorizontalRadioItem::new("Relaxed")
+                    .subtitle("Touch + stylus")
+                    .icon(TwoUiIcon::Settings),
+            ];
+            if HorizontalRadioGroup::new(
+                "pref_horiz_density",
+                &density_choices,
+                &mut self.horiz_radio_idx,
+            )
+            .show(ui)
+            .changed()
+            {
+                self.toast.show_message(
+                    ui.ctx(),
+                    format!("Layout density: {}", density_choices[self.horiz_radio_idx].label),
+                    1.6,
+                );
+            }
+
+            if ColorPickerItem::new("pref_color_item", &mut self.pref_color, "Surface tint color")
+                .icon(TwoUiIcon::Palette)
+                .top_divider(true)
+                .show(ui)
+            {
+                self.toast
+                    .show_message(ui.ctx(), "Updated surface tint color", 1.6);
+            }
+
+            EditTextItem::new("pref_edit_name", &mut self.pref_text, "Display alias")
+                .icon(TwoUiIcon::Edit)
+                .placeholder("Enter desktop profile name...")
+                .top_divider(true)
+                .show(ui);
+
+            let region_opts = ["Global (UTC)", "Jakarta (WIB)", "Tokyo (JST)", "London (GMT)"];
+            ListPreferenceItem::new("pref_region_list", &region_opts, &mut self.pref_list_idx, "Time region")
+                .icon(TwoUiIcon::Location)
+                .top_divider(true)
+                .show(ui);
+
+            let feature_opts = ["Auto blur", "Keyboard nav", "Hover badges", "Haptic chimes"];
+            MultiSelectItem::new("pref_feature_multi", &feature_opts, &mut self.pref_multi, "Desktop enhancements")
+                .icon(TwoUiIcon::Filter)
+                .top_divider(true)
+                .show(ui);
+
+            SeekBarItem::new("pref_seek_modal", &mut self.pref_seek_dlg, 0.0..=100.0, "Blur intensity")
+                .icon(TwoUiIcon::Sun)
+                .unit("%")
+                .step(5.0)
+                .top_divider(true)
+                .show(ui);
+
+            ExpandableCard::new("pref_exp_advanced", "Advanced Desktop Options", &mut self.exp_card_open)
+                .icon(TwoUiIcon::Info)
+                .subtitle("Expandable accordion container")
+                .badge("New")
+                .top_divider(true)
+                .show(ui, |ui| {
+                    ui.add(
+                        OnboardingTipsItem::new("Ctrl/Shift Multi-Select")
+                            .icon(TwoUiIcon::Check)
+                            .summary("Hold Ctrl or Shift while clicking items in picker lists, or right-click rows for cascading actions."),
+                    );
+                });
+        });
+
         SectionHeader::new("SeekBar Preferences").show(ui);
         CardSection::new()
             .inner_margin(Margin::symmetric(20, 14))
@@ -253,6 +329,15 @@ impl ShowcaseApp {
                         .end_labels("Left", "Right"),
                 );
             });
+
+        ui.add_space(10.0);
+        if BottomTipView::new("Preferences automatically adapt between crisp light and OLED dark palettes with frosted glass overlays.")
+            .title("Design Tip")
+            .link("Explore Widgets")
+            .show(ui)
+        {
+            self.page_id = Page::Widgets.id();
+        }
 
         TwoUiPreferenceCaption::new(
             "Caption spacing (8dp top / 16dp bottom, 12sp).",
