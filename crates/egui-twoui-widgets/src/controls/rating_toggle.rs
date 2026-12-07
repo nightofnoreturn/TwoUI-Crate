@@ -193,24 +193,16 @@ impl Widget for TwoUiRatingBar<'_> {
                                 star_rect.bottom(),
                             ),
                         );
-                        ui.scope_builder(UiBuilder::new().max_rect(clip_rect), |ui| {
-                            ui.set_clip_rect(clip_rect);
-                            TwoUiIcon::Star.filled().paint(ui, star_rect, active_col);
-                        });
+                        let mut clip_ui = ui.new_child(UiBuilder::new().max_rect(clip_rect));
+                        clip_ui.set_clip_rect(clip_rect);
+                        TwoUiIcon::Star.filled().paint(&clip_ui, star_rect, active_col);
                     }
                 }
             }
         }
 
         let current = *self.rating;
-        response.widget_info(|| {
-            WidgetInfo::slider(
-                interactive,
-                f64::from(current),
-                0.0..=(self.num_stars as f64),
-                "Rating",
-            )
-        });
+        response.widget_info(|| WidgetInfo::slider(interactive, f64::from(current), "Rating"));
         response
     }
 }

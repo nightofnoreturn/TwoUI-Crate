@@ -183,7 +183,7 @@ impl<'a> TwoUiAutoComplete<'a> {
                 }
             }
 
-            let mut tf = TwoUiTextField::new("ac_tf", self.query)
+            let mut tf = TwoUiTextField::new("ac_tf", &mut *self.query)
                 .placeholder(self.placeholder)
                 .leading_icon(TwoUiIcon::Search)
                 .clearable(true)
@@ -208,10 +208,10 @@ impl<'a> TwoUiAutoComplete<'a> {
                 }
             }
 
-            let excluded: &[String] = self
-                .tokens
-                .as_deref()
-                .map_or(&[], Vec::as_slice);
+            let excluded: &[String] = match self.tokens.as_deref() {
+                Some(v) => v.as_slice(),
+                None => &[],
+            };
             let filtered = filter_suggestions(self.suggestions, self.query, excluded);
             let enough_chars = self.query.chars().count() >= self.min_chars;
 

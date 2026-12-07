@@ -1,6 +1,6 @@
 use egui::{
     pos2, vec2, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Key, Layout, Margin,
-    Rect, Response, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2,
+    Rect, Response, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
@@ -324,10 +324,10 @@ impl<'a> TwoUiTextField<'a> {
             };
 
             let mut edit = if self.multiline_rows.is_some() {
-                TextEdit::multiline(self.text)
+                TextEdit::multiline(&mut *self.text)
                     .desired_rows(multiline)
             } else {
-                TextEdit::singleline(self.text)
+                TextEdit::singleline(&mut *self.text)
                     .align(Align2::LEFT_CENTER)
             };
             edit = edit
@@ -348,11 +348,12 @@ impl<'a> TwoUiTextField<'a> {
                 edit = edit.char_limit(max_c);
             }
 
-            let mut edit_resp = ui
-                .scope_builder(egui::UiBuilder::new().max_rect(edit_rect), |ui| {
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(edit)).inner
-                })
-                .inner;
+            let mut edit_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(edit_rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            let mut edit_resp = edit_ui.add(edit);
 
             let mut cleared = false;
             if show_clear || self.password {
@@ -360,53 +361,54 @@ impl<'a> TwoUiTextField<'a> {
                     pos2(text_right + 2.0, box_rect.top()),
                     pos2(box_rect.right() - 8.0, box_rect.bottom()),
                 );
-                ui.scope_builder(egui::UiBuilder::new().max_rect(trailing_rect), |ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        if self.password {
-                            let eye_icon = if reveal_pw {
-                                TwoUiIcon::PasswordHide
-                            } else {
-                                TwoUiIcon::PasswordShow
-                            };
-                            if ui
-                                .add(
-                                    TwoUiIconButton::new(eye_icon)
-                                        .size(26.0)
-                                        .icon_size(16.0)
-                                        .selected(reveal_pw)
-                                        .tint(p.text_muted)
-                                        .tooltip(if reveal_pw {
-                                            "Hide password"
-                                        } else {
-                                            "Show password"
-                                        }),
-                                )
-                                .clicked()
-                            {
-                                reveal_pw = !reveal_pw;
-                                ui.ctx().data_mut(|d| d.insert_temp(reveal_id, reveal_pw));
-                            }
-                        }
-                        if show_clear
-                            && ui
-                                .add(
-                                    TwoUiIconButton::new(TwoUiIcon::Close)
-                                        .size(24.0)
-                                        .icon_size(12.0)
-                                        .fill(p.text_muted.gamma_multiply(0.22))
-                                        .tint(p.text_primary)
-                                        .tooltip("Clear text"),
-                                )
-                                .clicked()
-                        {
-                            self.text.clear();
-                            cleared = true;
-                            edit_resp.mark_changed();
-                            ui.memory_mut(|m| m.request_focus(edit_id));
-                        }
-                    });
-                });
+                let mut trail_ui = ui.new_child(
+                    UiBuilder::new()
+                        .max_rect(trailing_rect)
+                        .layout(Layout::right_to_left(Align::Center)),
+                );
+                trail_ui.spacing_mut().item_spacing.x = 4.0;
+                if self.password {
+                    let eye_icon = if reveal_pw {
+                        TwoUiIcon::PasswordHide
+                    } else {
+                        TwoUiIcon::PasswordShow
+                    };
+                    if trail_ui
+                        .add(
+                            TwoUiIconButton::new(eye_icon)
+                                .size(26.0)
+                                .icon_size(16.0)
+                                .selected(reveal_pw)
+                                .tint(p.text_muted)
+                                .tooltip(if reveal_pw {
+                                    "Hide password"
+                                } else {
+                                    "Show password"
+                                }),
+                        )
+                        .clicked()
+                    {
+                        reveal_pw = !reveal_pw;
+                        ui.ctx().data_mut(|d| d.insert_temp(reveal_id, reveal_pw));
+                    }
+                }
+                if show_clear
+                    && trail_ui
+                        .add(
+                            TwoUiIconButton::new(TwoUiIcon::Close)
+                                .size(24.0)
+                                .icon_size(12.0)
+                                .fill(p.text_muted.gamma_multiply(0.22))
+                                .tint(p.text_primary)
+                                .tooltip("Clear text"),
+                        )
+                        .clicked()
+                {
+                    self.text.clear();
+                    cleared = true;
+                    edit_resp.mark_changed();
+                    ui.memory_mut(|m| m.request_focus(edit_id));
+                }
             }
 
             if is_enabled && box_resp.clicked() {
