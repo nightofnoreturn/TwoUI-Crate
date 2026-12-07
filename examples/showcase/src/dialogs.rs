@@ -20,32 +20,152 @@ impl ShowcaseApp {
             self.sync_theme(ctx);
         }
 
-        TwoUiDialog::new("date_picker_dlg", "Select date")
-            .action(DialogAction::cancel("Cancel"))
-            .action(DialogAction::primary("Done"))
-            .show(ctx, &mut self.date_dialog_open, |ui| {
-                TwoUiDatePicker::new("dlg_cal", &mut self.date_year, &mut self.date_month, &mut self.date_day)
-                    .mode(DatePickerMode::Calendar)
-                    .show(ui);
+        let mut picked_date = TwoUiDate::new(self.date_year, self.date_month, self.date_day);
+        if show_date_picker_dialog(
+            ctx,
+            "date_picker_dlg",
+            &mut self.date_dialog_open,
+            &mut picked_date,
+            DatePickerMode::Calendar,
+        ) {
+            self.date_year = picked_date.year;
+            self.date_month = picked_date.month;
+            self.date_day = picked_date.day;
+            self.toast
+                .show_message(ctx, format!("Date set to {picked_date}"), 1.8);
+        }
+
+        if show_time_picker_dialog(
+            ctx,
+            "time_picker_dlg",
+            &mut self.time_dialog_open,
+            &mut self.time_hour,
+            &mut self.time_min,
+            self.time_24h,
+        ) {
+            self.toast.show_message(
+                ctx,
+                format!("Time set to {:02}:{:02}", self.time_hour, self.time_min),
+                1.8,
+            );
+        }
+
+        if show_sleep_picker_dialog(
+            ctx,
+            "sleep_picker_dlg",
+            &mut self.sleep_dialog_open,
+            &mut self.bedtime_min,
+            &mut self.wakeup_min,
+            self.time_24h,
+        ) {
+            self.toast.show_message(
+                ctx,
+                format!(
+                    "Schedule {} - {}",
+                    format_minutes_of_day(self.bedtime_min, self.time_24h),
+                    format_minutes_of_day(self.wakeup_min, self.time_24h)
+                ),
+                1.8,
+            );
+        }
+
+        if let Some((s_min, e_min)) = TwoUiStartEndTimeDialog::new("start_end_time_dlg")
+            .is_24_hour(self.time_24h)
+            .show(
+                ctx,
+                &mut self.start_end_dlg_open,
+                &mut self.start_min,
+                &mut self.end_min,
+            )
+        {
+            self.toast.show_message(
+                ctx,
+                format!(
+                    "Range: {} -> {}",
+                    format_minutes_of_day(s_min, self.time_24h),
+                    format_minutes_of_day(e_min, self.time_24h)
+                ),
+                1.8,
+            );
+        }
+
+        let grid_items = [
+            GridMenuItem::new("Share", TwoUiIcon::Share).tooltip("Share workspace"),
+            GridMenuItem::new("Edit", TwoUiIcon::Edit).badge("N"),
+            GridMenuItem::new("Filter", TwoUiIcon::Filter),
+            GridMenuItem::new("Star", TwoUiIcon::Star),
+            GridMenuItem::new("QR Code", TwoUiIcon::QrCode),
+            GridMenuItem::new("Settings", TwoUiIcon::Settings),
+        ];
+        if let Some(gm_idx) = TwoUiGridMenuDialog::new("demo_grid_menu", &grid_items)
+            .title("Quick Actions")
+            .show(ctx, &mut self.grid_menu_open)
+        {
+            self.toast.show_message(
+                ctx,
+                format!("GridMenu: {}", grid_items[gm_idx].label),
+                1.8,
+            );
+        }
+
+        if let Some(until) = self.progress_dlg_until {
+            let now = ctx.input(|i| i.time);
+            if now >= until {
+                self.progress_dlg_open = false;
+                self.progress_dlg_until = None;
+            } else {
+                ctx.request_repaint();
+            }
+        }
+        let prog_frac = self.progress_dlg_until.map(|until| {
+            let now = ctx.input(|i| i.time);
+            (1.0 - ((until - now) / 2.5)).clamp(0.0, 1.0) as f32
+        });
+        if TwoUiProgressDialog::new("demo_progress_dlg", "Syncing workspace preferences...")
+            .title("Please wait")
+            .style(ProgressDialogStyle::Horizontal)
+            .progress(prog_frac)
+            .count_label("2 / 3 steps")
+            .cancel_label("Cancel")
+            .show(ctx, &mut self.progress_dlg_open)
+        {
+            self.progress_dlg_until = None;
+            self.toast.show_message(ctx, "Sync cancelled", 1.6);
+        }
+
+        TwoUiPopOver::new("demo_popover")
+            .position(PopOverPosition::BottomCenter)
+            .show(ctx, self.popover_anchor, &mut self.popover_open, |ui| {
+                ui.label("Anchored borderless frosted PopOver!");
+                ui.add_space(6.0);
+                ui.add(CardItem::new("Desktop Settings").icon(TwoUiIcon::Settings));
             });
 
-        TwoUiDialog::new("time_picker_dlg", "Select time")
-            .action(DialogAction::cancel("Cancel"))
-            .action(DialogAction::primary("Done"))
-            .show(ctx, &mut self.time_dialog_open, |ui| {
-                TwoUiTimePicker::new("dlg_tp", &mut self.time_hour, &mut self.time_min)
-                    .is_24_hour(self.time_24h)
-                    .show(ui);
-            });
-
-        TwoUiDialog::new("sleep_picker_dlg", "Start & End Time")
-            .action(DialogAction::cancel("Cancel"))
-            .action(DialogAction::primary("Done"))
-            .show(ctx, &mut self.sleep_dialog_open, |ui| {
-                TwoUiSleepTimePicker::new("dlg_sleep", &mut self.bedtime_min, &mut self.wakeup_min)
-                    .is_24_hour(self.time_24h)
-                    .show(ui);
-            });
+        let ctx_entries = [
+            PopupMenuEntry::action("copy", "Copy Link")
+                .icon(TwoUiIcon::Copy)
+                .shortcut("Ctrl+C"),
+            PopupMenuEntry::action("edit", "Rename")
+                .icon(TwoUiIcon::Edit)
+                .shortcut("F2"),
+            PopupMenuEntry::submenu(
+                "Export As",
+                vec![
+                    PopupMenuEntry::action("exp_svg", "Vector SVG"),
+                    PopupMenuEntry::action("exp_png", "Raster PNG"),
+                    PopupMenuEntry::action("exp_json", "Theme JSON"),
+                ],
+            )
+            .icon(TwoUiIcon::Share),
+            PopupMenuEntry::divider(),
+            PopupMenuEntry::action("delete", "Delete")
+                .icon(TwoUiIcon::Delete)
+                .shortcut("Del")
+                .destructive(true),
+        ];
+        if let Some(cmd) = TwoUiPopupMenu::new("widgets_ctx_menu", &ctx_entries).show(ctx, &mut self.ctx_menu) {
+            self.toast.show_message(ctx, format!("Menu action: {cmd}"), 1.8);
+        }
 
         if let Some(action_idx) = TwoUiDialog::new("demo_dialog", "Reset Settings?")
             .body("Modal dialog with rounded corners, pill buttons, and optional checkbox.")

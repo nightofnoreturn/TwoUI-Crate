@@ -46,6 +46,20 @@ impl ShowcaseApp {
 
                 ui.label(RichText::new(format!("SeekBarPlus Center-Based Discrete 0..2 ({:.0})", self.seek_plus_stepped)).size(13.0).color(muted));
                 ui.add(TwoUiSeekBarPlus::new(&mut self.seek_plus_stepped, 0.0..=2.0).seamless(false));
+
+                ui.label(
+                    RichText::new(format!(
+                        "RangeSlider ({:.0} .. {:.0})",
+                        self.range_low, self.range_high
+                    ))
+                    .size(13.0)
+                    .color(muted),
+                );
+                ui.add(
+                    TwoUiRangeSlider::new(&mut self.range_low, &mut self.range_high, 0.0..=100.0)
+                        .min_separation(10.0)
+                        .step(5.0),
+                );
             });
 
         SectionHeader::new("Vertical SeekBars").show(ui);

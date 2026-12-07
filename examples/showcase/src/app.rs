@@ -1,6 +1,6 @@
 //! Root application state, drawer/scaffold wiring, and floating bottom bars for `ShowcaseApp`.
 
-use egui::{Color32, Frame, Id, Pos2, Ui};
+use egui::{Color32, Frame, Id, Pos2, Rect, Ui};
 use egui_twoui::prelude::*;
 
 use crate::data::{sample_apps, AppRowItem, Page, ACCENT_PRESETS};
@@ -36,6 +36,8 @@ pub(crate) struct ShowcaseApp {
     pub(crate) seek_pro: f32,
     pub(crate) seek_pro_xp: f32,
     pub(crate) seek_pro_level: f32,
+    pub(crate) range_low: f32,
+    pub(crate) range_high: f32,
 
     // Pickers state
     pub(crate) picker_type_idx: usize,
@@ -55,6 +57,11 @@ pub(crate) struct ShowcaseApp {
     pub(crate) date_dialog_open: bool,
     pub(crate) time_dialog_open: bool,
     pub(crate) sleep_dialog_open: bool,
+    pub(crate) range_start: TwoUiDate,
+    pub(crate) range_end: Option<TwoUiDate>,
+    pub(crate) start_end_dlg_open: bool,
+    pub(crate) start_min: i32,
+    pub(crate) end_min: i32,
 
     // QRCode state
     pub(crate) qr_text: String,
@@ -73,6 +80,12 @@ pub(crate) struct ShowcaseApp {
     pub(crate) licenses_sheet_open: bool,
     pub(crate) tip_popup_open: bool,
     pub(crate) tip_anchor: Pos2,
+    pub(crate) ctx_menu: TwoUiContextMenuState,
+    pub(crate) popover_open: bool,
+    pub(crate) popover_anchor: Rect,
+    pub(crate) grid_menu_open: bool,
+    pub(crate) progress_dlg_open: bool,
+    pub(crate) progress_dlg_until: Option<f64>,
 
     // RecyclerViews state
     pub(crate) rv_tab_idx: usize,
@@ -172,6 +185,8 @@ impl ShowcaseApp {
             seek_pro: 50.0,
             seek_pro_xp: 65.0,
             seek_pro_level: 6.0,
+            range_low: 25.0,
+            range_high: 75.0,
 
             picker_type_idx: 0,
             num_p1: 24,
@@ -190,6 +205,11 @@ impl ShowcaseApp {
             date_dialog_open: false,
             time_dialog_open: false,
             sleep_dialog_open: false,
+            range_start: TwoUiDate::new(2026, 11, 14),
+            range_end: Some(TwoUiDate::new(2026, 11, 19)),
+            start_end_dlg_open: false,
+            start_min: 9 * 60,
+            end_min: 17 * 60 + 30,
 
             qr_text: "https://github.com/nightofnoreturn/TwoUI-Crate".to_owned(),
 
@@ -206,6 +226,12 @@ impl ShowcaseApp {
             licenses_sheet_open: false,
             tip_popup_open: false,
             tip_anchor: Pos2::new(360.0, 320.0),
+            ctx_menu: TwoUiContextMenuState::new(),
+            popover_open: false,
+            popover_anchor: Rect::from_min_size(Pos2::new(240.0, 240.0), egui::vec2(120.0, 36.0)),
+            grid_menu_open: false,
+            progress_dlg_open: false,
+            progress_dlg_until: None,
 
             rv_tab_idx: 0,
             icon_search: String::new(),

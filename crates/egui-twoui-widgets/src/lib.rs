@@ -33,9 +33,9 @@ pub use input::{
     TwoUiDropdown, TwoUiSearchBar, TwoUiTextField, TwoUiTextFieldResponse,
 };
 pub use pickers::{
-    color32_to_hsva, days_in_month, hsva_to_color32, is_leap_year, weekday_sunday0,
-    DatePickerMode, TwoUiColorPicker, TwoUiDatePicker, TwoUiNumberPicker, TwoUiSleepTimePicker,
-    TwoUiTimePicker,
+    apply_range_click, color32_to_hsva, days_in_month, hsva_to_color32, is_leap_year,
+    weekday_sunday0, DatePickerMode, TwoUiColorPicker, TwoUiDate, TwoUiDatePicker,
+    TwoUiDateRangePicker, TwoUiNumberPicker, TwoUiSleepTimePicker, TwoUiTimePicker,
 };
 pub use progress::{
     clamp_page_index, morph_radius_at, PageIndicatorSize, TwoUiLoadingIndicator,
@@ -43,7 +43,10 @@ pub use progress::{
 };
 #[cfg(feature = "qrcode")]
 pub use qrcode::TwoUiQrCode;
-pub use seekbar::{TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro, SeekBarMode};
+pub use seekbar::{
+    clamp_range_values, SeekBarMode, TwoUiRangeSlider, TwoUiSeekBar, TwoUiSeekBarPlus,
+    TwoUiSeekBarPro,
+};
 pub use tabs::{
     BottomNavBar, BottomNavItem, BottomNavOverflowItem, MainTabBar, SubTabBar, SubTabStyle,
 };

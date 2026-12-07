@@ -1,13 +1,16 @@
-//! Interactive picker widgets: NumberPicker, TimePicker, DatePicker, SleepTimePicker, and ColorPicker.
+//! Interactive picker widgets: NumberPicker, TimePicker, DatePicker, DateRangePicker,
+//! SleepTimePicker, and ColorPicker.
 
 mod color;
 mod date;
+mod date_range;
 mod number;
 mod sleep;
 mod time;
 
 pub use color::{color32_to_hsva, hsva_to_color32, TwoUiColorPicker};
 pub use date::{days_in_month, is_leap_year, weekday_sunday0, DatePickerMode, TwoUiDatePicker};
+pub use date_range::{apply_range_click, TwoUiDate, TwoUiDateRangePicker};
 pub use number::TwoUiNumberPicker;
 pub use sleep::TwoUiSleepTimePicker;
 pub use time::TwoUiTimePicker;

@@ -321,11 +321,27 @@ impl ShowcaseApp {
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                    if ui.add(TwoUiButton::primary("Show Dialog")).clicked() {
+                    if ui.add(TwoUiButton::new("Show Dialog")).clicked() {
                         self.dialog_open = true;
                     }
                     if ui.add(TwoUiButton::primary("Show SuggestiveDialog")).clicked() {
                         self.suggestive_dialog_open = true;
+                    }
+                    if ui.add(TwoUiButton::new("Show GridMenu")).clicked() {
+                        self.grid_menu_open = true;
+                    }
+                    if ui.add(TwoUiButton::new("Show ProgressDialog")).clicked() {
+                        self.progress_dlg_open = true;
+                        self.progress_dlg_until = Some(now + 2.5);
+                    }
+                    let po_btn = ui.add(TwoUiButton::new("Show PopOver"));
+                    TwoUiTooltip::new("Anchored frosted popover with Enter/Exit animation")
+                        .title("PopOver")
+                        .shortcut("Esc to close")
+                        .show_for(ui, &po_btn);
+                    if po_btn.clicked() {
+                        self.popover_anchor = po_btn.rect;
+                        self.popover_open = !self.popover_open;
                     }
                     if ui.add(TwoUiButton::new("Show BottomSheet")).clicked() {
                         self.bottom_sheet_open = true;
@@ -342,6 +358,11 @@ impl ShowcaseApp {
                     if ui.add(TwoUiButton::outline("Suggestive SnackBar")).clicked() {
                         self.snackbar
                             .show_message(ui.ctx(), "Changes saved to workspace", Some("Undo"));
+                    }
+                    let ctx_btn = ui.add(TwoUiButton::outline("Right-Click Context Menu"));
+                    self.ctx_menu.attach_to(&ctx_btn);
+                    if ctx_btn.clicked() {
+                        self.ctx_menu.open_at(ctx_btn.rect.left_bottom());
                     }
                 });
             });

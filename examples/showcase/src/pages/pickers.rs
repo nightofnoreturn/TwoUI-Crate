@@ -13,12 +13,13 @@ impl ShowcaseApp {
             "DatePicker (Calendar)",
             "DatePicker (Week)",
             "SpinningDatePicker",
+            "DateRangePicker",
             "SleepTimePicker",
             "ColorPicker",
         ];
         ui.horizontal_wrapped(|ui| {
             TwoUiDropdown::new("picker_mode_sel", &modes, &mut self.picker_type_idx).show(ui);
-            if self.picker_type_idx == 1 || self.picker_type_idx == 5 {
+            if self.picker_type_idx == 1 || self.picker_type_idx == 6 {
                 ui.add_space(10.0);
                 ui.twoui_checkbox(&mut self.time_24h, "24-hour format");
             } else if matches!(self.picker_type_idx, 2..=4) {
@@ -135,6 +136,19 @@ impl ShowcaseApp {
                         ));
                     }
                     5 => {
+                        TwoUiDateRangePicker::new(
+                            "dp_range",
+                            &mut self.range_start,
+                            &mut self.range_end,
+                        )
+                        .show(ui);
+                        ui.add_space(8.0);
+                        let end_txt = self
+                            .range_end
+                            .map_or_else(|| "Select end".to_owned(), |d| d.to_string());
+                        ui.label(format!("Selected range: {} -> {end_txt}", self.range_start));
+                    }
+                    6 => {
                         TwoUiSleepTimePicker::new(
                             "sleep_inline",
                             &mut self.bedtime_min,
@@ -177,13 +191,23 @@ impl ShowcaseApp {
                     }
                     if ui
                         .add(
-                            TwoUiButton::new("Start End Time")
+                            TwoUiButton::new("Start End Time (Dial)")
                                 .style(TwoUiButtonStyle::Contained)
                                 .min_size(vec2(250.0, 44.0)),
                         )
                         .clicked()
                     {
                         self.sleep_dialog_open = true;
+                    }
+                    if ui
+                        .add(
+                            TwoUiButton::new("Start End Time (Tabbed)")
+                                .style(TwoUiButtonStyle::Contained)
+                                .min_size(vec2(250.0, 44.0)),
+                        )
+                        .clicked()
+                    {
+                        self.start_end_dlg_open = true;
                     }
                     if ui
                         .add(
