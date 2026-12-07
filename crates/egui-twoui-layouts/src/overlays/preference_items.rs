@@ -121,7 +121,7 @@ fn show_pref_row_chrome(
         let paint_r = recoil_rect(rect, pt, 1.0);
         let ov_r = CornerRadius::same(20);
         if is_enabled {
-            paint_state_overlay(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, ht, pt);
+            paint_state_overlay(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, ht, 0.0);
             paint_touch_ripple(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, &resp);
         }
 

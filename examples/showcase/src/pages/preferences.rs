@@ -201,6 +201,41 @@ impl ShowcaseApp {
                 });
         });
 
+        SectionHeader::new("Optional Extra Effects").show(ui);
+        CardSection::new().show(ui, |ui| {
+            let mut changed = false;
+            changed |= SwitchItem::new(&mut self.effects.radial_ripple, "Radial ripple")
+                .summary("Expand wave from pointer origin on press (default: tint recoil)")
+                .show(ui)
+                .toggled;
+            changed |= SwitchItem::new(&mut self.effects.expressive_motion, "Expressive motion")
+                .summary("Underdamped springs, thumb stretch, star zoom, elastic checks")
+                .top_divider(true)
+                .show(ui)
+                .toggled;
+            changed |= SwitchItem::new(&mut self.effects.icon_state_pop, "Icon state pop")
+                .summary("Mid-transition scale bounce on outline/filled icon switch")
+                .top_divider(true)
+                .show(ui)
+                .toggled;
+            changed |= SwitchItem::new(&mut self.effects.slider_value_bubble, "Slider value bubble")
+                .summary("Show floating value pill while dragging sliders")
+                .top_divider(true)
+                .show(ui)
+                .toggled;
+            changed |= SwitchItem::new(
+                &mut self.effects.extended_surface_blur,
+                "Extended surface blur",
+            )
+            .summary("Also blur sheets, side panels, tooltips, toasts, and scroll bubbles")
+            .top_divider(true)
+            .show(ui)
+            .toggled;
+            if changed {
+                self.sync_theme(ui.ctx());
+            }
+        });
+
         SectionHeader::new("Preference Controls").show(ui);
         CardSection::new().show(ui, |ui| {
             SwitchItem::new(&mut self.wifi_enabled, "Wi-Fi")

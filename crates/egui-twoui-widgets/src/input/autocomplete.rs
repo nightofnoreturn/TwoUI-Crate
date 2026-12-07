@@ -297,11 +297,9 @@ impl<'a> TwoUiAutoComplete<'a> {
                                             if ui.is_rect_visible(row_r) {
                                                 let (pt, ht) = interaction_factors(ui, &row_resp);
                                                 let bg = if is_hi {
-                                                    interactive_fill(p.selected_bg, p, ht, pt)
-                                                } else if ht > 0.001 || pt > 0.001 {
-                                                    p.hover_overlay
-                                                        .gamma_multiply(ht)
-                                                        .blend(p.press_overlay.gamma_multiply(pt))
+                                                    interactive_fill(p.selected_bg, p, ht, 0.0)
+                                                } else if ht > 0.001 {
+                                                    p.hover_overlay.gamma_multiply(ht)
                                                 } else {
                                                     Color32::TRANSPARENT
                                                 };

@@ -5,7 +5,8 @@ use egui::{
     Ui, Vec2, Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_spring, ease_elastic_40, theme_from_ui, SpringConfig,
+    animate_spring, animate_toggle, ease_elastic_40, ease_sine_out_80, theme_from_ui,
+    SpringConfig,
 };
 
 /// Clamps `index` safely within `0..count` (returning `0` when `count == 0`).
@@ -100,13 +101,23 @@ impl<'a> TwoUiPageIndicator<'a> {
                 ui.spacing_mut().item_spacing.x = gap;
                 for i in 0..self.count {
                     let is_active = *self.current == i;
-                    let t = animate_spring(
-                        ui,
-                        ui.make_persistent_id(("pg_dot", i)),
-                        if is_active { 1.0 } else { 0.0 },
-                        SpringConfig::SNAPPY,
-                    )
-                    .clamp(0.0, 1.15);
+                    let t = if theme.effects.expressive_motion {
+                        animate_spring(
+                            ui,
+                            ui.make_persistent_id(("pg_dot", i)),
+                            if is_active { 1.0 } else { 0.0 },
+                            SpringConfig::SNAPPY,
+                        )
+                        .clamp(0.0, 1.15)
+                    } else {
+                        animate_toggle(
+                            ui,
+                            ui.make_persistent_id(("pg_dot", i)),
+                            is_active,
+                            0.18,
+                            ease_sine_out_80,
+                        )
+                    };
 
                     let w = if self.capsule_active {
                         egui::lerp(dot_d..=cap_w, t.clamp(0.0, 1.0))

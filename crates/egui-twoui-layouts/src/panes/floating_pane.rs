@@ -138,13 +138,11 @@ impl<'a> FloatingPaneLayout<'a> {
                             if ui.is_rect_visible(pr) {
                                 let (pt, ht) = interaction_factors(ui, &resp);
                                 let dr = recoil_rect(pr, pt, 0.9);
-                                if ht > 0.001 || pt > 0.001 {
+                                if ht > 0.001 {
                                     ui.painter().circle_filled(
                                         dr.center(),
                                         24.0,
-                                        p.hover_overlay
-                                            .gamma_multiply(ht)
-                                            .blend(p.press_overlay.gamma_multiply(pt)),
+                                        p.hover_overlay.gamma_multiply(ht),
                                     );
                                 }
                                 paint_touch_ripple(ui, dr, CornerRadius::same(24), p, &resp);

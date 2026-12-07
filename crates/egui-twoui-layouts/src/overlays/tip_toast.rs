@@ -6,7 +6,7 @@ use egui::{
 };
 use egui_twoui_tokens::{
     animate_presence_ctx, colors, ease_sine_out_80, elevation_shadow, font_id, font_id_for,
-    show_frosted_frame, theme_from_ui, ElevationTier, TwoUiFontWeight,
+    show_optional_frosted_frame, theme_from_ui, ElevationTier, TwoUiFontWeight,
 };
 
 /// Dark balloon tooltip (`#474747`) with downward pointer tail and optional action button.
@@ -180,9 +180,11 @@ impl TwoUiToastState {
             .order(Order::Foreground)
             .interactable(false)
             .show(ui.ctx(), |ui| {
-                show_frosted_frame(
+                let solid_bg = Color32::from_rgba_unmultiplied(0x2D, 0x2D, 0x30, 242).gamma_multiply(alpha);
+                show_optional_frosted_frame(
                     ui,
                     CornerRadius::same(22),
+                    solid_bg,
                     bg,
                     Margin::symmetric(21, 13),
                     ElevationTier::Md,

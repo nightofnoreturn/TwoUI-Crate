@@ -5,8 +5,9 @@ use egui::{
     WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_spring, animate_toggle, ease_elastic_40, ease_sine_out_70, ease_sine_out_80, font_id,
-    interaction_factors, theme_from_ui, SpringConfig, TwoUiFontWeight, TwoUiPalette,
+    animate_spring, animate_toggle, cubic_bezier, ease_elastic_40, ease_sine_out_70,
+    ease_sine_out_80, font_id, interaction_factors, theme_from_ui, SpringConfig, TwoUiFontWeight,
+    TwoUiPalette,
 };
 
 const CONTROL_BOX_SIZE: f32 = 22.0;
@@ -106,7 +107,7 @@ impl<'a> TwoUiCheckBox<'a> {
         let raw_t = ui
             .ctx()
             .animate_bool_with_time(anim_id, checked, 0.22);
-        let check_t = if checked {
+        let check_t = if theme.effects.expressive_motion && checked {
             ease_elastic_40(raw_t)
         } else {
             ease_sine_out_70(raw_t)
@@ -246,14 +247,25 @@ impl TwoUiRadioButton {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
         let ring_t = animate_toggle(ui, anim_id.with("ring"), selected, 0.14, ease_sine_out_80);
-        let dot_t = animate_spring(
-            ui,
-            anim_id.with("dot"),
-            if selected { 1.0 } else { 0.0 },
-            SpringConfig::BOUNCY,
-        );
+        let expressive = theme.effects.expressive_motion;
+        let dot_t = if expressive {
+            animate_spring(
+                ui,
+                anim_id.with("dot"),
+                if selected { 1.0 } else { 0.0 },
+                SpringConfig::BOUNCY,
+            )
+        } else {
+            animate_toggle(ui, anim_id.with("dot"), selected, 0.23, |u| {
+                cubic_bezier(0.365, 0.483, 0.0, 1.215, u)
+            })
+        };
         let alpha = if enabled { 1.0 } else { 0.4 };
-        let ring_pulse = 1.0 + 0.08 * (ring_t * (1.0 - ring_t) * 4.0);
+        let ring_pulse = if expressive {
+            1.0 + 0.08 * (ring_t * (1.0 - ring_t) * 4.0)
+        } else {
+            1.0
+        };
         let outer_r = 10.0 * (1.0 - 0.08 * press_t) * ring_pulse;
 
         let ring_color = p

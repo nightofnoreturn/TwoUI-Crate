@@ -165,15 +165,20 @@ impl Widget for TwoUiRatingBar<'_> {
             let inactive_col = p.text_muted.gamma_multiply(0.7 * alpha);
             let pitch = self.star_size + self.spacing;
 
+            let expressive = theme_from_ui(ui).effects.expressive_motion;
             for i in 0..self.num_stars {
-                let is_hov = hovered_star == Some(i);
-                let pop = animate_spring(
-                    ui,
-                    response.id.with(("star_pop", i)),
-                    if is_hov { 1.0 } else { 0.0 },
-                    SpringConfig::SNAPPY,
-                );
-                let draw_size = self.star_size * (1.0 + 0.12 * pop.clamp(0.0, 1.2));
+                let draw_size = if expressive {
+                    let is_hov = hovered_star == Some(i);
+                    let pop = animate_spring(
+                        ui,
+                        response.id.with(("star_pop", i)),
+                        if is_hov { 1.0 } else { 0.0 },
+                        SpringConfig::SNAPPY,
+                    );
+                    self.star_size * (1.0 + 0.12 * pop.clamp(0.0, 1.2))
+                } else {
+                    self.star_size
+                };
                 let cx = rect.left() + i as f32 * pitch + self.star_size * 0.5;
                 let star_rect = Rect::from_center_size(pos2(cx, rect.center().y), Vec2::splat(draw_size));
 

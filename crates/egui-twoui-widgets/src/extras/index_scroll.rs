@@ -1,5 +1,5 @@
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Sense, Ui};
-use egui_twoui_tokens::{paint_frosted_surface, theme_from_ui, tokens::gray, ElevationTier};
+use egui_twoui_tokens::{paint_optional_frosted_surface, theme_from_ui, tokens::gray, ElevationTier};
 
 /// Sticky A–Z fast-scroll index rail.
 pub struct TwoUiIndexScroll<'a> {
@@ -47,12 +47,12 @@ impl<'a> TwoUiIndexScroll<'a> {
         }
 
         if ui.is_rect_visible(rect) {
-            paint_frosted_surface(
+            paint_optional_frosted_surface(
                 ui,
                 rect,
                 CornerRadius::same(12),
+                p.surface_elevated,
                 p.floating_surface,
-                Color32::TRANSPARENT,
                 ElevationTier::Sm,
                 dark,
             );
@@ -101,12 +101,12 @@ impl<'a> TwoUiIndexScroll<'a> {
                         .gamma_multiply(bubble_t);
                     let bubble_rect =
                         Rect::from_center_size(bubble_center, egui::Vec2::splat(br * 2.0));
-                    paint_frosted_surface(
+                    paint_optional_frosted_surface(
                         ui,
                         bubble_rect,
                         CornerRadius::same(br.ceil() as u8),
                         bubble_fill,
-                        Color32::TRANSPARENT,
+                        bubble_fill,
                         ElevationTier::Md,
                         dark,
                     );

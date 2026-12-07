@@ -15,8 +15,9 @@ pub use backdrop_blur::{
 pub use feedback::{
     concentric_radius, elevation_shadow, interaction_factors, interactive_fill,
     paint_floating_capsule, paint_frosted_surface, paint_frosted_surface_elevated,
-    paint_pill_press_ripple, paint_state_overlay, paint_touch_ripple, recoil_rect,
-    show_frosted_frame, ElevationTier,
+    paint_optional_frosted_surface, paint_pill_press_ripple, paint_state_overlay,
+    paint_touch_ripple, recoil_rect, show_frosted_frame, show_optional_frosted_frame,
+    ElevationTier,
 };
 pub use motion::{
     animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
@@ -28,8 +29,8 @@ pub use motion::{
 pub use palette::{TwoUiMode, TwoUiPalette};
 pub use system_mode::detect_system_mode;
 pub use theme::{
-    apply_theme, install_themes, install_themes_with_preference, set_show_button_shapes,
-    theme_from_ctx, theme_from_ui, TwoUiTheme,
+    apply_theme, install_themes, install_themes_with_preference, set_effects,
+    set_show_button_shapes, theme_from_ctx, theme_from_ui, TwoUiEffects, TwoUiTheme,
 };
 pub use tokens::{colors, dimens, gray};
 #[cfg(feature = "font")]
@@ -200,5 +201,50 @@ mod tests {
 
         set_show_button_shapes(&ctx, false);
         assert!(!theme_from_ctx(&ctx).show_button_shapes);
+    }
+
+    #[test]
+    fn effects_default_disables_all_optional_extras() {
+        let def = TwoUiEffects::default();
+        assert!(!def.radial_ripple);
+        assert!(!def.expressive_motion);
+        assert!(!def.icon_state_pop);
+        assert!(!def.slider_value_bubble);
+        assert!(!def.extended_surface_blur);
+        assert_eq!(def, TwoUiEffects::minimal());
+        assert_eq!(TwoUiTheme::default().effects, TwoUiEffects::minimal());
+
+        let all = TwoUiEffects::all();
+        assert!(all.radial_ripple);
+        assert!(all.expressive_motion);
+        assert!(all.icon_state_pop);
+        assert!(all.slider_value_bubble);
+        assert!(all.extended_surface_blur);
+    }
+
+    #[test]
+    fn set_effects_persists_across_theme_reinstall_and_syncs_icon_flag() {
+        let ctx = Context::default();
+        install_themes(&ctx, None, TwoUiMode::Light);
+        assert_eq!(theme_from_ctx(&ctx).effects, TwoUiEffects::minimal());
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            Some(false)
+        );
+
+        let all = TwoUiEffects::all();
+        set_effects(&ctx, all);
+        assert_eq!(theme_from_ctx(&ctx).effects, all);
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            Some(true)
+        );
+
+        install_themes(&ctx, None, TwoUiMode::Dark);
+        assert_eq!(theme_from_ctx(&ctx).effects, all);
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            Some(true)
+        );
     }
 }

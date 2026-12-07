@@ -442,11 +442,9 @@ fn render_menu_level(
                                     let rr = CornerRadius::same(14);
                                     let draw_r = recoil_rect(row_r, pt, 0.7);
                                     let bg = if is_open_child || spec.focused_row == Some(idx) {
-                                        interactive_fill(p.selected_bg, p, ht, pt)
-                                    } else if ht > 0.001 || pt > 0.001 {
-                                        p.hover_overlay
-                                            .gamma_multiply(ht)
-                                            .blend(p.press_overlay.gamma_multiply(pt))
+                                        interactive_fill(p.selected_bg, p, ht, 0.0)
+                                    } else if ht > 0.001 {
+                                        p.hover_overlay.gamma_multiply(ht)
                                     } else {
                                         Color32::TRANSPARENT
                                     };

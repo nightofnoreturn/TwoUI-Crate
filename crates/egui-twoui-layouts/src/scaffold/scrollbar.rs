@@ -1,7 +1,7 @@
 //! Proportional right-side scrollbar overlay for [`super::TwoUiScaffold`].
 
-use egui::{pos2, vec2, Area, Color32, CornerRadius, Id, Order, Rect, Sense, Stroke, Ui};
-use egui_twoui_tokens::{dimens, paint_frosted_surface, ElevationTier, TwoUiPalette};
+use egui::{pos2, vec2, Area, CornerRadius, Id, Order, Rect, Sense, Stroke, Ui};
+use egui_twoui_tokens::{dimens, paint_optional_frosted_surface, ElevationTier, TwoUiPalette};
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_twoui_fast_scrollbar(
@@ -114,12 +114,17 @@ pub(crate) fn paint_twoui_fast_scrollbar(
                 } else {
                     p.floating_surface.gamma_multiply(thumb_alpha.max(0.90))
                 };
-                paint_frosted_surface(
+                let solid_fill = if pressing {
+                    p.primary.gamma_multiply(0.95)
+                } else {
+                    p.surface_elevated.gamma_multiply(thumb_alpha.max(0.92))
+                };
+                paint_optional_frosted_surface(
                     ui,
                     thumb_rect,
                     CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS),
+                    solid_fill,
                     pill_fill,
-                    Color32::TRANSPARENT,
                     ElevationTier::Sm,
                     dark,
                 );

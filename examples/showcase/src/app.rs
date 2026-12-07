@@ -17,6 +17,7 @@ pub(crate) struct ShowcaseApp {
     pub(crate) typography_idx: usize,
     pub(crate) color_dialog_open: bool,
     pub(crate) color_dialog_draft: Color32,
+    pub(crate) effects: TwoUiEffects,
 
     // ProgressBar page state
     pub(crate) auto_animate_progress: bool,
@@ -187,9 +188,10 @@ impl ShowcaseApp {
             typography_idx: 0,
             color_dialog_open: false,
             color_dialog_draft: initial_accent,
+            effects: TwoUiEffects::minimal(),
 
             auto_animate_progress: true,
-            gradient_progress_mode: true,
+            gradient_progress_mode: false,
             determinate_progress: 0.42,
 
             seek_standard: 45.0,
@@ -337,6 +339,7 @@ impl ShowcaseApp {
             egui::ThemePreference::Light
         };
         install_themes_with_preference(ctx, Some(self.custom_accent), mode, preference);
+        set_effects(ctx, self.effects);
     }
 }
 

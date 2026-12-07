@@ -170,7 +170,7 @@ impl<'a> HorizontalRadioGroup<'a> {
                             );
                         }
                         if item_enabled {
-                            paint_state_overlay(ui, paint_r, rr, p, ht, pt);
+                            paint_state_overlay(ui, paint_r, rr, p, ht, 0.0);
                             paint_touch_ripple(ui, paint_r, rr, p, &resp);
                         }
 

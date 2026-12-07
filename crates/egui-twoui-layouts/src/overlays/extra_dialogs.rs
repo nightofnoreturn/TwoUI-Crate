@@ -190,12 +190,9 @@ impl<'a> TwoUiGridMenuDialog<'a> {
                                             };
                                             let paint_r = recoil_rect(tr, pt, 0.8);
                                             let r_rad = CornerRadius::same(18);
-                                            let bg = if ht > 0.001 || pt > 0.001 {
-                                                p.surface_container.blend(
-                                                    p.hover_overlay
-                                                        .gamma_multiply(ht)
-                                                        .blend(p.press_overlay.gamma_multiply(pt)),
-                                                )
+                                            let bg = if ht > 0.001 {
+                                                p.surface_container
+                                                    .blend(p.hover_overlay.gamma_multiply(ht))
                                             } else {
                                                 p.surface_container.gamma_multiply(0.45)
                                             };

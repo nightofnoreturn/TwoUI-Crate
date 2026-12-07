@@ -268,7 +268,7 @@ impl<'a> TwoUiAppPicker<'a> {
                                         p.surface_container
                                     };
                                     ui.painter().rect_filled(paint_r, rr, bg);
-                                    paint_state_overlay(ui, paint_r, rr, &p, ht, pt);
+                                    paint_state_overlay(ui, paint_r, rr, &p, ht, 0.0);
                                     paint_touch_ripple(ui, paint_r, rr, &p, &resp);
 
                                     if self.selected[idx] || resp.hovered() || any_selected {
@@ -392,7 +392,7 @@ impl<'a> TwoUiAppPicker<'a> {
                                 ov_r,
                                 &p,
                                 ht,
-                                pt,
+                                0.0,
                             );
                             paint_touch_ripple(
                                 ui,

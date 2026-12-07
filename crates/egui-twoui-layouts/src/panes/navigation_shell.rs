@@ -6,7 +6,8 @@ use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_presence_ctx, animate_spring, animate_toggle, ease_release, font_id, font_id_for,
     interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect, show_frosted_frame,
-    theme_from_ctx, theme_from_ui, ElevationTier, SpringConfig, TwoUiFontWeight,
+    show_optional_frosted_frame, theme_from_ctx, theme_from_ui, ElevationTier, SpringConfig,
+    TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
     button::TwoUiIconButton,
@@ -139,7 +140,7 @@ impl<'a> TwoUiNavigationRail<'a> {
                             let draw_r = recoil_rect(rect, pt, 0.8);
                             let rr = CornerRadius::same(18);
                             if !is_sel {
-                                paint_state_overlay(ui, draw_r, rr, p, ht, pt);
+                                paint_state_overlay(ui, draw_r, rr, p, ht, 0.0);
                             }
                             paint_touch_ripple(ui, draw_r, rr, p, &resp);
 
@@ -360,9 +361,10 @@ impl<'a> TwoUiSideSheet<'a> {
                 ui.set_min_size(vec2(sheet_w, sheet_h));
                 ui.set_max_size(vec2(sheet_w, sheet_h));
 
-                show_frosted_frame(
+                show_optional_frosted_frame(
                     ui,
                     CornerRadius::same(26),
+                    p.surface_elevated.gamma_multiply(alpha_t),
                     p.floating_surface.gamma_multiply(alpha_t),
                     Margin::symmetric(20, 18),
                     if alpha_t > 0.3 {

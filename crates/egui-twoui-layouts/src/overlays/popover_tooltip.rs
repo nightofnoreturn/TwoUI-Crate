@@ -3,8 +3,8 @@ use egui::{
     Ui, Vec2,
 };
 use egui_twoui_tokens::{
-    animate_presence_ctx, font_id_for, show_frosted_frame, theme_from_ctx, ElevationTier,
-    TwoUiFontWeight,
+    animate_presence_ctx, font_id_for, show_frosted_frame, show_optional_frosted_frame,
+    theme_from_ctx, ElevationTier, TwoUiFontWeight,
 };
 
 /// Anchor alignment options for [`TwoUiPopOver`].
@@ -268,9 +268,10 @@ impl TwoUiTooltip {
             .show(ctx, |ui| {
                 ui.multiply_opacity(alpha_t);
                 ui.set_max_width(self.max_width);
-                show_frosted_frame(
+                show_optional_frosted_frame(
                     ui,
                     CornerRadius::same(14),
+                    p.surface_elevated.gamma_multiply(alpha_t),
                     p.floating_surface.gamma_multiply(alpha_t),
                     Margin::symmetric(12, 8),
                     if alpha_t > 0.3 {

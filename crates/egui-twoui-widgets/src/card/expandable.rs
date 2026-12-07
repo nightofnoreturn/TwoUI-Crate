@@ -127,7 +127,7 @@ impl<'a> ExpandableCard<'a> {
                 };
                 let paint_r = recoil_rect(rect, pt, 0.9);
                 let ov_r = CornerRadius::same(20);
-                paint_state_overlay(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, ht, pt);
+                paint_state_overlay(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, ht, 0.0);
                 if is_enabled {
                     paint_touch_ripple(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, &header_resp);
                 }

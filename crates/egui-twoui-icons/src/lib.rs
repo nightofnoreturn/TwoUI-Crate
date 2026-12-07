@@ -78,10 +78,15 @@ impl TwoUiIcon {
         ui.painter().image(texture.id(), square, uv, tint);
     }
 
-    /// Paints the outline or filled variant matching `active` with a smooth mid-transition pop.
+    /// Paints the outline or filled variant matching `active`, optionally applying a
+    /// mid-transition scale pop when enabled in the theme context.
     pub fn paint_for_state(&self, ui: &Ui, id: Id, rect: Rect, color: Color32, active: bool) {
         let icon = self.for_state(active);
-        let scale = if self.has_state_variants() {
+        let pop_enabled = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop")))
+            .unwrap_or(false);
+        let scale = if pop_enabled && self.has_state_variants() {
             let t = ui
                 .ctx()
                 .animate_bool_with_time(id.with("twoui_ic_st"), active, 0.18);

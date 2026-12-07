@@ -5,8 +5,8 @@ use egui::{
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_presence_ctx, animate_toggle, ease_sine_out_80, font_id, interaction_factors,
-    paint_touch_ripple, recoil_rect, show_frosted_frame, theme_from_ui, ElevationTier,
-    TwoUiFontWeight,
+    paint_touch_ripple, recoil_rect, show_frosted_frame, show_optional_frosted_frame,
+    theme_from_ui, ElevationTier, TwoUiFontWeight,
 };
 
 /// Computes `(thumb_top, thumb_height)` clamped inside `[track_top, track_top + track_h]` for a
@@ -147,9 +147,10 @@ impl<'a> TwoUiFastScroller<'a> {
                         .fixed_pos(b_pos)
                         .show(ui.ctx(), |ui| {
                             ui.multiply_opacity(alpha_t);
-                            show_frosted_frame(
+                            show_optional_frosted_frame(
                                 ui,
                                 CornerRadius::same(18),
+                                p.surface_elevated.gamma_multiply(alpha_t),
                                 p.floating_surface.gamma_multiply(alpha_t),
                                 Margin::symmetric(14, 8),
                                 ElevationTier::Md,
@@ -254,11 +255,8 @@ impl<'a> TwoUiGoToTopButton<'a> {
                         if ui.is_rect_visible(br) {
                             let (pt, ht) = interaction_factors(ui, &resp);
                             let draw_r = recoil_rect(br, pt, 0.9);
-                            if ht > 0.001 || pt > 0.001 {
-                                let ov = p
-                                    .hover_overlay
-                                    .gamma_multiply(ht)
-                                    .blend(p.press_overlay.gamma_multiply(pt));
+                            if ht > 0.001 {
+                                let ov = p.hover_overlay.gamma_multiply(ht);
                                 ui.painter().circle_filled(draw_r.center(), btn_sz * 0.5, ov);
                             }
                             paint_touch_ripple(ui, draw_r, CornerRadius::same(22), p, &resp);

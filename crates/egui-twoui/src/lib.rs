@@ -44,9 +44,10 @@ pub use egui_twoui_tokens::{
     ease_sine_out_80, elevation_shadow, enable_backdrop_blur, font_id, font_id_for,
     has_twoui_fonts, install_custom_font, install_custom_variable_font, install_themes,
     install_themes_with_preference, is_backdrop_blur_enabled, paint_floating_capsule,
-    paint_frosted_surface, paint_frosted_surface_elevated, paint_touch_ripple,
-    reset_default_fonts, set_backdrop_blur_enabled, set_show_button_shapes, show_frosted_frame,
-    theme_from_ctx, theme_from_ui, ElevationTier, PresenceState, Spring1D, Spring2D, SpringConfig,
+    paint_frosted_surface, paint_frosted_surface_elevated, paint_optional_frosted_surface,
+    paint_touch_ripple, reset_default_fonts, set_backdrop_blur_enabled, set_effects,
+    set_show_button_shapes, show_frosted_frame, show_optional_frosted_frame, theme_from_ctx,
+    theme_from_ui, ElevationTier, PresenceState, Spring1D, Spring2D, SpringConfig, TwoUiEffects,
     TwoUiFontWeight, TwoUiMode, TwoUiPalette, TwoUiTheme, TwoUiTypography,
 };
 #[cfg(feature = "font")]
@@ -59,7 +60,8 @@ pub mod prelude {
     };
     pub use crate::feedback::{
         concentric_radius, elevation_shadow, paint_floating_capsule, paint_frosted_surface,
-        paint_frosted_surface_elevated, paint_touch_ripple, show_frosted_frame, ElevationTier,
+        paint_frosted_surface_elevated, paint_optional_frosted_surface, paint_touch_ripple,
+        show_frosted_frame, show_optional_frosted_frame, ElevationTier,
     };
     pub use crate::motion::{
         animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
@@ -71,8 +73,8 @@ pub mod prelude {
     };
     pub use crate::theme::{
         apply_theme, detect_system_mode, install_themes, install_themes_with_preference,
-        set_show_button_shapes, theme_from_ctx, theme_from_ui, TwoUiMode, TwoUiPalette,
-        TwoUiTheme,
+        set_effects, set_show_button_shapes, theme_from_ctx, theme_from_ui, TwoUiEffects,
+        TwoUiMode, TwoUiPalette, TwoUiTheme,
     };
     pub use crate::typography::{
         font_id, font_id_for, has_twoui_fonts, install_custom_font, install_custom_variable_font,

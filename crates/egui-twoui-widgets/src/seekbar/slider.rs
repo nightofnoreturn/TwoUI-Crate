@@ -35,7 +35,7 @@ pub struct TwoUiSeekBar<'a> {
     vertical_length: f32,
     enabled: bool,
     label: Option<String>,
-    show_value_bubble: bool,
+    show_value_bubble: Option<bool>,
 }
 
 impl<'a> TwoUiSeekBar<'a> {
@@ -51,7 +51,7 @@ impl<'a> TwoUiSeekBar<'a> {
             vertical_length: 170.0,
             enabled: true,
             label: None,
-            show_value_bubble: true,
+            show_value_bubble: None,
         }
     }
 
@@ -100,9 +100,9 @@ impl<'a> TwoUiSeekBar<'a> {
         self
     }
 
-    /// Shows a floating value bubble next to the thumb while pressed or dragged.
+    /// Overrides whether a floating value bubble appears next to the thumb while pressed or dragged.
     pub fn show_value_bubble(mut self, enabled: bool) -> Self {
-        self.show_value_bubble = enabled;
+        self.show_value_bubble = Some(enabled);
         self
     }
 
@@ -591,7 +591,10 @@ impl Widget for TwoUiSeekBar<'_> {
                 self.paint_horizontal(ui, rect, expand_t, thumb_vis, alpha);
             }
 
-            if self.show_value_bubble {
+            if self
+                .show_value_bubble
+                .unwrap_or_else(|| egui_twoui_tokens::theme_from_ui(ui).effects.slider_value_bubble)
+            {
                 let bubble_t = animate_toggle(
                     ui,
                     response.id.with("sb_bubble"),

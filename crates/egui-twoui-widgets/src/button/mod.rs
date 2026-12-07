@@ -54,11 +54,8 @@ pub(crate) fn show_action_menu_item(
         };
         let rr = CornerRadius::same(16);
         let draw_r = recoil_rect(row_r, pt, 0.7);
-        if ht > 0.001 || pt > 0.001 {
-            let overlay = p
-                .hover_overlay
-                .gamma_multiply(ht)
-                .blend(p.press_overlay.gamma_multiply(pt));
+        if ht > 0.001 {
+            let overlay = p.hover_overlay.gamma_multiply(ht);
             ui.painter().rect_filled(draw_r, rr, overlay);
         }
         if enabled {

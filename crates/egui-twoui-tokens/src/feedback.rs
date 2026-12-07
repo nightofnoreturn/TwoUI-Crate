@@ -142,6 +142,82 @@ pub fn show_frosted_frame<R>(
     resp
 }
 
+/// Paints either a borderless frosted surface (when [`crate::TwoUiEffects::extended_surface_blur`]
+/// is enabled) or a solid elevated surface backed by `solid_fill` and `elevation_shadow`.
+pub fn paint_optional_frosted_surface(
+    ui: &Ui,
+    rect: Rect,
+    corner_radius: CornerRadius,
+    solid_fill: Color32,
+    frosted_fill: Color32,
+    tier: ElevationTier,
+    dark: bool,
+) {
+    if rect.width() <= 1.0 || rect.height() <= 1.0 {
+        return;
+    }
+    if crate::theme::theme_from_ui(ui).effects.extended_surface_blur {
+        paint_frosted_surface(
+            ui,
+            rect,
+            corner_radius,
+            frosted_fill,
+            Color32::TRANSPARENT,
+            tier,
+            dark,
+        );
+        return;
+    }
+
+    let shadow = elevation_shadow(tier, dark);
+    if shadow != Shadow::NONE {
+        ui.painter().add(shadow.as_shape(rect, corner_radius));
+    }
+    ui.painter().rect_filled(rect, corner_radius, solid_fill);
+}
+
+/// Renders `add_contents` inside a frosted frame when [`crate::TwoUiEffects::extended_surface_blur`]
+/// is enabled, or inside a solid elevated container (`solid_fill`) otherwise.
+pub fn show_optional_frosted_frame<R>(
+    ui: &mut Ui,
+    corner_radius: CornerRadius,
+    solid_fill: Color32,
+    frosted_fill: Color32,
+    margin: Margin,
+    tier: ElevationTier,
+    dark: bool,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> InnerResponse<R> {
+    if crate::theme::theme_from_ui(ui).effects.extended_surface_blur {
+        return show_frosted_frame(
+            ui,
+            corner_radius,
+            frosted_fill,
+            margin,
+            tier,
+            dark,
+            add_contents,
+        );
+    }
+
+    let shadow_idx = ui.painter().add(Shape::Noop);
+    let surface_idx = ui.painter().add(Shape::Noop);
+    let resp = Frame::NONE.inner_margin(margin).show(ui, add_contents);
+    let rect = resp.response.rect;
+
+    let shadow = elevation_shadow(tier, dark);
+    if shadow != Shadow::NONE {
+        ui.painter()
+            .set(shadow_idx, shadow.as_shape(rect, corner_radius));
+    }
+    ui.painter().set(
+        surface_idx,
+        Shape::rect_filled(rect, corner_radius, solid_fill),
+    );
+
+    resp
+}
+
 /// Paints a floating capsule (`ElevationTier::Md`, borderless pill).
 pub fn paint_floating_capsule(
     ui: &Ui,
@@ -270,7 +346,9 @@ struct TouchRippleMem {
     was_down: bool,
 }
 
-/// Paints a pointer-origin radial ripple clipped cleanly inside the rounded `rect` (`corner_radius`).
+/// Paints press feedback clipped inside the rounded `rect` (`corner_radius`):
+/// uniform press tint recoil (`100ms` enter / `350ms` `ease_sine_out_33` release) by default,
+/// or a pointer-origin radial wave when [`crate::TwoUiEffects::radial_ripple`] is enabled.
 pub fn paint_touch_ripple(
     ui: &Ui,
     rect: Rect,
@@ -318,6 +396,45 @@ pub fn paint_touch_ripple(
         return;
     }
 
+    let dark = palette.round_and_bg.r() < 40;
+    let radial = crate::theme::theme_from_ui(ui).effects.radial_ripple;
+
+    if !radial {
+        let enter = ((now - mem.start_time) as f32 / 0.10).clamp(0.0, 1.0);
+        let exit = if let Some(rel) = mem.release_time {
+            1.0 - ease_sine_out_33(((now - rel) as f32 / 0.35).clamp(0.0, 1.0))
+        } else {
+            1.0
+        };
+        if exit <= 0.001 {
+            ctx.data_mut(|d| {
+                d.insert_temp(
+                    key,
+                    TouchRippleMem {
+                        active: false,
+                        ..mem
+                    },
+                );
+            });
+            return;
+        }
+        if enter < 1.0 || mem.release_time.is_some() {
+            ctx.request_repaint();
+        }
+        let intensity = enter * exit;
+        let peak_alpha = if dark { 38.0 } else { 25.0 };
+        let alpha = (peak_alpha * intensity).round() as u8;
+        if alpha > 0 {
+            let col = if dark {
+                Color32::from_white_alpha(alpha)
+            } else {
+                Color32::from_black_alpha(alpha)
+            };
+            ui.painter().rect_filled(rect, corner_radius, col);
+        }
+        return;
+    }
+
     let expand_t = ease_sine_out_80(((now - mem.start_time) as f32 / 0.24).clamp(0.0, 1.0));
     let fade = if let Some(rel) = mem.release_time {
         1.0 - ease_sine_out_33(((now - rel) as f32 / 0.22).clamp(0.0, 1.0))
@@ -356,7 +473,6 @@ pub fn paint_touch_ripple(
     let r_core = radius * 0.72;
     let feather = (radius - r_core).max(1e-3);
 
-    let dark = palette.round_and_bg.r() < 40;
     let peak_alpha = ((if dark { 44.0 } else { 28.0 }) * fade).round() as u8;
     if peak_alpha == 0 {
         return;

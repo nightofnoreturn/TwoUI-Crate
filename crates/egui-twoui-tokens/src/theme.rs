@@ -8,6 +8,45 @@ use egui::{
 use crate::palette::{TwoUiMode, TwoUiPalette};
 use crate::tokens::dimens;
 
+/// Optional extra visual and motion enhancements disabled by default for baseline fidelity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TwoUiEffects {
+    /// Expands a pointer-origin radial wave instead of uniform press tint recoil.
+    pub radial_ripple: bool,
+    /// Enables spring overshoot, thumb squash/stretch, elastic check wobble, and star hover zoom.
+    pub expressive_motion: bool,
+    /// Adds a subtle mid-transition scale pop when icons switch between outline and filled states.
+    pub icon_state_pop: bool,
+    /// Displays an automatic floating value pill while dragging seekbars and range sliders.
+    pub slider_value_bubble: bool,
+    /// Extends backdrop blur to secondary overlays, sheets, tooltips, toasts, and scroller bubbles.
+    pub extended_surface_blur: bool,
+}
+
+impl TwoUiEffects {
+    /// Returns the baseline preset with all optional extra effects disabled (`false`).
+    pub const fn minimal() -> Self {
+        Self {
+            radial_ripple: false,
+            expressive_motion: false,
+            icon_state_pop: false,
+            slider_value_bubble: false,
+            extended_surface_blur: false,
+        }
+    }
+
+    /// Enables every optional visual and motion enhancement (`true`).
+    pub const fn all() -> Self {
+        Self {
+            radial_ripple: true,
+            expressive_motion: true,
+            icon_state_pop: true,
+            slider_value_bubble: true,
+            extended_surface_blur: true,
+        }
+    }
+}
+
 /// Complete theme configuration stored inside [`egui::Context`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct TwoUiTheme {
@@ -18,6 +57,7 @@ pub struct TwoUiTheme {
     pub button_corner_radius: u8,
     pub animation_time: f32,
     pub show_button_shapes: bool,
+    pub effects: TwoUiEffects,
 }
 
 impl Default for TwoUiTheme {
@@ -37,6 +77,7 @@ impl TwoUiTheme {
             button_corner_radius: dimens::BUTTON_CORNER_RADIUS,
             animation_time: 0.20,
             show_button_shapes: false,
+            effects: TwoUiEffects::minimal(),
         }
     }
 
@@ -50,6 +91,7 @@ impl TwoUiTheme {
             button_corner_radius: dimens::BUTTON_CORNER_RADIUS,
             animation_time: 0.20,
             show_button_shapes: false,
+            effects: TwoUiEffects::minimal(),
         }
     }
 
@@ -70,6 +112,12 @@ impl TwoUiTheme {
     /// Enables subtle background fills on borderless/text buttons for desktop accessibility.
     pub fn with_show_button_shapes(mut self, enabled: bool) -> Self {
         self.show_button_shapes = enabled;
+        self
+    }
+
+    /// Configures optional visual and motion effects on top of the baseline styling.
+    pub fn with_effects(mut self, effects: TwoUiEffects) -> Self {
+        self.effects = effects;
         self
     }
 
@@ -217,6 +265,12 @@ fn theme_storage_id() -> Id {
     Id::unique("egui_twoui_active_theme")
 }
 
+fn sync_effect_flags(ctx: &Context, effects: TwoUiEffects) {
+    ctx.data_mut(|d| {
+        d.insert_temp(Id::unique("twoui_icon_state_pop"), effects.icon_state_pop);
+    });
+}
+
 /// Applies the supplied [`TwoUiTheme`] to `ctx`, installing its `egui::Style` and storing the
 /// semantic [`TwoUiPalette`].
 pub fn apply_theme(ctx: &Context, theme: &TwoUiTheme) {
@@ -230,6 +284,7 @@ pub fn apply_theme(ctx: &Context, theme: &TwoUiTheme) {
     ctx.set_theme(mode_theme);
     ctx.set_style_of(mode_theme, style);
     ctx.data_mut(|d| d.insert_temp(theme_storage_id(), theme.clone()));
+    sync_effect_flags(ctx, theme.effects);
 }
 
 /// Registers Light and Dark styles on `ctx` (optionally accented with `accent`)
@@ -241,8 +296,16 @@ pub fn install_themes_with_preference(
     preference: egui::ThemePreference,
 ) {
     crate::typography::ensure_default_typography(ctx);
-    let mut light = TwoUiTheme::light();
-    let mut dark = TwoUiTheme::dark();
+    let existing = ctx.data(|d| d.get_temp::<TwoUiTheme>(theme_storage_id()));
+    let preserved_shapes = existing.as_ref().is_some_and(|t| t.show_button_shapes);
+    let preserved_effects = existing.map_or_else(TwoUiEffects::minimal, |t| t.effects);
+
+    let mut light = TwoUiTheme::light()
+        .with_show_button_shapes(preserved_shapes)
+        .with_effects(preserved_effects);
+    let mut dark = TwoUiTheme::dark()
+        .with_show_button_shapes(preserved_shapes)
+        .with_effects(preserved_effects);
     if let Some(col) = accent {
         light = light.with_accent(col);
         dark = dark.with_accent(col);
@@ -256,6 +319,7 @@ pub fn install_themes_with_preference(
     };
     ctx.set_theme(preference);
     ctx.data_mut(|d| d.insert_temp(theme_storage_id(), active));
+    sync_effect_flags(ctx, preserved_effects);
 }
 
 /// Registers Light and Dark styles on `ctx` (optionally accented with `accent`)
@@ -293,4 +357,12 @@ pub fn set_show_button_shapes(ctx: &Context, enabled: bool) {
         theme.show_button_shapes = enabled;
         ctx.data_mut(|d| d.insert_temp(theme_storage_id(), theme));
     }
+}
+
+/// Updates [`TwoUiTheme::effects`] stored on `ctx` and syncs context effect flags.
+pub fn set_effects(ctx: &Context, effects: TwoUiEffects) {
+    let mut theme = theme_from_ctx(ctx);
+    theme.effects = effects;
+    ctx.data_mut(|d| d.insert_temp(theme_storage_id(), theme));
+    sync_effect_flags(ctx, effects);
 }

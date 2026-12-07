@@ -49,18 +49,25 @@ pub(crate) fn paint_sliding_indicator(
         mem.moving_right
     });
 
-    let lead_cfg = SpringConfig {
-        stiffness: 1450.0,
-        damping_ratio: 0.92,
-    };
-    let trail_cfg = SpringConfig {
-        stiffness: 700.0,
-        damping_ratio: 0.88,
-    };
-    let (left_cfg, right_cfg) = if moving_right {
-        (trail_cfg, lead_cfg)
+    let expressive = egui_twoui_tokens::theme_from_ui(ui)
+        .effects
+        .expressive_motion;
+    let (left_cfg, right_cfg) = if expressive {
+        let lead_cfg = SpringConfig {
+            stiffness: 1450.0,
+            damping_ratio: 0.92,
+        };
+        let trail_cfg = SpringConfig {
+            stiffness: 700.0,
+            damping_ratio: 0.88,
+        };
+        if moving_right {
+            (trail_cfg, lead_cfg)
+        } else {
+            (lead_cfg, trail_cfg)
+        }
     } else {
-        (lead_cfg, trail_cfg)
+        (SpringConfig::SNAPPY, SpringConfig::SNAPPY)
     };
 
     let cur_l = animate_spring(ui, Id::unique((id_salt, "twoui_slide_l")), target.left(), left_cfg);

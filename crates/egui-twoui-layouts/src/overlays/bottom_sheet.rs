@@ -5,7 +5,7 @@ use egui::{
     RichText, ScrollArea, Sense, Ui,
 };
 use egui_twoui_tokens::{
-    animate_presence_ctx, dimens, font_id_for, show_frosted_frame, theme_from_ctx,
+    animate_presence_ctx, dimens, font_id_for, show_optional_frosted_frame, theme_from_ctx,
     ElevationTier, TwoUiFontWeight,
 };
 
@@ -81,9 +81,10 @@ impl<'a> TwoUiBottomSheet<'a> {
             .backdrop_color(p.backdrop.gamma_multiply(alpha_t))
             .frame(Frame::NONE)
             .show(ctx, |ui| {
-                show_frosted_frame(
+                show_optional_frosted_frame(
                     ui,
                     sheet_radius,
+                    p.surface_elevated.gamma_multiply(alpha_t),
                     p.floating_surface.gamma_multiply(alpha_t),
                     sheet_margin,
                     tier,

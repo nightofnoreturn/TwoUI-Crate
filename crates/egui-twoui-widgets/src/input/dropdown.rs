@@ -60,7 +60,7 @@ impl<'a> TwoUiDropdown<'a> {
                 let (press_t, hover_t) = interaction_factors(ui, &response);
                 let paint_rect = recoil_rect(rect, press_t, 1.0);
                 let pill_r = CornerRadius::same(18);
-                let bg = interactive_fill(p.surface_container, p, hover_t, press_t);
+                let bg = interactive_fill(p.surface_container, p, hover_t, 0.0);
                 ui.painter().rect_filled(paint_rect, pill_r, bg);
                 paint_touch_ripple(ui, paint_rect, pill_r, p, &response);
 
@@ -122,16 +122,11 @@ impl<'a> TwoUiDropdown<'a> {
                                 if ui.is_rect_visible(item_rect) {
                                     let (press_t, hover_t) = interaction_factors(ui, &item_resp);
                                     let fill = if is_sel {
-                                        interactive_fill(p.selected_bg, p, hover_t, press_t)
+                                        interactive_fill(p.selected_bg, p, hover_t, 0.0)
+                                    } else if hover_t > 0.001 {
+                                        p.hover_overlay.gamma_multiply(hover_t)
                                     } else {
-                                        let mut c = Color32::TRANSPARENT;
-                                        if hover_t > 0.001 {
-                                            c = p.hover_overlay.gamma_multiply(hover_t);
-                                        }
-                                        if press_t > 0.001 {
-                                            c = c.blend(p.press_overlay.gamma_multiply(press_t));
-                                        }
-                                        c
+                                        Color32::TRANSPARENT
                                     };
 
                                     let row_r = CornerRadius::same(18);

@@ -56,7 +56,7 @@ pub struct TwoUiRangeSlider<'a> {
     range: RangeInclusive<f32>,
     min_separation: f32,
     step: Option<f32>,
-    show_value_bubble: bool,
+    show_value_bubble: Option<bool>,
     enabled: bool,
 }
 
@@ -68,7 +68,7 @@ impl<'a> TwoUiRangeSlider<'a> {
             range,
             min_separation: 0.0,
             step: None,
-            show_value_bubble: true,
+            show_value_bubble: None,
             enabled: true,
         }
     }
@@ -86,7 +86,7 @@ impl<'a> TwoUiRangeSlider<'a> {
     }
 
     pub fn show_value_bubble(mut self, show: bool) -> Self {
-        self.show_value_bubble = show;
+        self.show_value_bubble = Some(show);
         self
     }
 
@@ -389,29 +389,41 @@ impl Widget for TwoUiRangeSlider<'_> {
                 p.primary.gamma_multiply(alpha),
             );
 
+            let effects = theme_from_ui(ui).effects;
             for (thumb_idx, tx) in [(0u8, lx), (1u8, hx)] {
                 let is_act = dragging && active_thumb == Some(thumb_idx);
-                let pop = animate_spring(
-                    ui,
-                    response.id.with(("rng_pop", thumb_idx)),
-                    if is_act {
-                        1.0
-                    } else if ht > 0.05 {
-                        0.4
-                    } else {
-                        0.0
-                    },
-                    SpringConfig::SNAPPY,
-                );
                 let center = pos2(tx, cy);
-                let outer_r = (9.5 + 2.5 * pop.clamp(0.0, 1.2)) * (1.0 - 0.04 * pt);
+                let outer_r = if effects.expressive_motion {
+                    let pop = animate_spring(
+                        ui,
+                        response.id.with(("rng_pop", thumb_idx)),
+                        if is_act {
+                            1.0
+                        } else if ht > 0.05 {
+                            0.4
+                        } else {
+                            0.0
+                        },
+                        SpringConfig::SNAPPY,
+                    );
+                    (9.5 + 2.5 * pop.clamp(0.0, 1.2)) * (1.0 - 0.04 * pt)
+                } else {
+                    let pop = animate_toggle(
+                        ui,
+                        response.id.with(("rng_pop", thumb_idx)),
+                        is_act,
+                        0.14,
+                        ease_sine_out_80,
+                    );
+                    (9.5 + 1.5 * pop) * (1.0 - 0.04 * pt)
+                };
                 ui.painter()
                     .circle_filled(center, outer_r, p.primary.gamma_multiply(alpha));
                 ui.painter()
                     .circle_filled(center, outer_r * 0.44, p.surface.gamma_multiply(alpha));
             }
 
-            if self.show_value_bubble {
+            if self.show_value_bubble.unwrap_or(effects.slider_value_bubble) {
                 let bubble_t = animate_toggle(
                     ui,
                     response.id.with("rng_bubble"),

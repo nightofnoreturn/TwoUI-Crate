@@ -569,7 +569,7 @@ impl Widget for CheckBoxItem<'_> {
             let paint_rect = recoil_rect(rect, press_t, 1.0);
             let overlay_rect = paint_rect.shrink2(vec2(6.0, 2.0));
             let overlay_r = CornerRadius::same(20);
-            paint_state_overlay(ui, overlay_rect, overlay_r, p, hover_t, press_t);
+            paint_state_overlay(ui, overlay_rect, overlay_r, p, hover_t, 0.0);
             if is_enabled {
                 paint_touch_ripple(ui, overlay_rect, overlay_r, p, &response);
             }
