@@ -1,12 +1,137 @@
 //! SubTabBar, MainTabBar, BottomNavBar, and DividerButtonLayout showcase page.
 
-use egui::{Margin, Ui};
+use egui::{vec2, Margin, Ui};
 use egui_twoui::prelude::*;
 
 use crate::app::ShowcaseApp;
 
 impl ShowcaseApp {
     pub(crate) fn render_navigation_page(&mut self, ui: &mut Ui) {
+        SectionHeader::new("ViewPagerAppBar & SuggestAppBar").show(ui);
+        let hero_slides = [
+            SuggestAppBarModel::new("Wide Desktop Panes")
+                .subtitle("Resizable master-detail splitters with spring transitions")
+                .icon(TwoUiIcon::Apps)
+                .primary_action("Open SideSheet")
+                .secondary_action("Floating Pane")
+                .dismissible(false),
+            SuggestAppBarModel::new("Borderless Frosted Glass")
+                .subtitle("Backdrop blur on floating capsules, rails, and overlay panels")
+                .icon(TwoUiIcon::Palette)
+                .primary_action("Inspect Themes")
+                .dismissible(false),
+            SuggestAppBarModel::new("Keyboard & Mouse First")
+                .subtitle("Arrow navigation, Esc dismiss, smooth wheel scroll & cursors")
+                .icon(TwoUiIcon::Settings)
+                .primary_action("Launch Pane")
+                .dismissible(false),
+        ];
+        let vp_resp =
+            ViewPagerAppBar::new("nav_hero_vp", &hero_slides, &mut self.appbar_pager_idx).show(ui);
+        if let Some((slide_i, act_i)) = vp_resp.action_clicked {
+            match (slide_i, act_i) {
+                (0, 0) => self.side_sheet_open = true,
+                (_, 1) | (2, 0) => {
+                    self.floating_pane.open = true;
+                    self.floating_pane.minimized = false;
+                }
+                _ => {
+                    self.page_id = crate::data::Page::Preferences.id();
+                }
+            }
+        }
+
+        SectionHeader::new("NavigationRail, ResponsivePane & FloatingToolbar").show(ui);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(10.0, 8.0);
+            ui.twoui_checkbox(&mut self.rail_expanded, "Expand NavigationRail");
+            if ui.add(TwoUiButton::primary("Open SideSheet")).clicked() {
+                self.side_sheet_open = true;
+            }
+            if ui.add(TwoUiButton::new("Toggle FloatingPane")).clicked() {
+                self.floating_pane.open = !self.floating_pane.open;
+                self.floating_pane.minimized = false;
+            }
+        });
+        ui.add_space(8.0);
+
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let rail_items = [
+                NavRailItem::new("Overview", TwoUiIcon::Apps),
+                NavRailItem::new("Alerts", TwoUiIcon::Bell).badge("3"),
+                NavRailItem::new("Settings", TwoUiIcon::Settings),
+            ];
+            TwoUiNavigationRail::new("nav_demo_rail", &rail_items, &mut self.rail_idx)
+                .expanded(self.rail_expanded)
+                .show(ui);
+
+            ResponsivePaneLayout::new("nav_resp_pane", &mut self.pane_split)
+                .height(230.0)
+                .collapse_breakpoint(460.0)
+                .show(
+                    ui,
+                    |ui| {
+                        let topics = [
+                            ("Split View", "Drag splitter divider horizontally"),
+                            ("Dockable Pane", "Floating, Side, or Bottom modes"),
+                            ("Side Sheet", "Modal or standard frosted side sheet"),
+                        ];
+                        for (idx, (title, sub)) in topics.iter().enumerate() {
+                            if ui
+                                .add(
+                                    RadioItem::new(self.pane_selected == idx, *title)
+                                        .summary(*sub)
+                                        .top_divider(idx > 0),
+                                )
+                                .clicked()
+                            {
+                                self.pane_selected = idx;
+                            }
+                        }
+                    },
+                    |ui| {
+                        let titles = [
+                            "Master-Detail Responsive Pane",
+                            "Dockable FloatingPane Workspace",
+                            "Frosted Modal SideSheet",
+                        ];
+                        let body = [
+                            "Drag the center handle to resize panes or double-click to reset to 35%.",
+                            "Drag the FloatingPane header near the right or bottom edge to preview docking.",
+                            "Press Esc or click outside the frosted sheet to dismiss smoothly.",
+                        ];
+                        let sel = self.pane_selected.min(2);
+                        ui.add(
+                            OnboardingTipsItem::new(titles[sel])
+                                .icon(rail_items[self.rail_idx.min(2)].icon)
+                                .summary(body[sel]),
+                        );
+                        ui.add_space(8.0);
+                        let tb_items = [
+                            FloatingToolbarItem::new(TwoUiIcon::Edit, "Edit")
+                                .active(self.floating_tb_active == 0),
+                            FloatingToolbarItem::new(TwoUiIcon::Copy, "Copy")
+                                .active(self.floating_tb_active == 1),
+                            FloatingToolbarItem::new(TwoUiIcon::Share, "Share")
+                                .active(self.floating_tb_active == 2),
+                            FloatingToolbarItem::new(TwoUiIcon::Star, "Pin")
+                                .active(self.floating_tb_active == 3),
+                        ];
+                        if let Some(tb_idx) =
+                            TwoUiFloatingToolbar::new("nav_float_tb", &tb_items).show(ui)
+                        {
+                            self.floating_tb_active = tb_idx;
+                            self.toast.show_message(
+                                ui.ctx(),
+                                format!("FloatingToolbar: {}", tb_items[tb_idx].tooltip),
+                                1.5,
+                            );
+                        }
+                    },
+                );
+        });
+
         SectionHeader::new("SubTabBar").show(ui);
         CardSection::new()
             .inner_margin(Margin::symmetric(12, 10))

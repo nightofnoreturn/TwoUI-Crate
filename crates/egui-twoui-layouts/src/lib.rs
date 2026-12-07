@@ -3,6 +3,7 @@
 pub mod app_info;
 pub mod drawer;
 pub mod overlays;
+pub mod panes;
 pub mod scaffold;
 
 pub use app_info::{AppInfoView, AppUpdateState};
@@ -16,9 +17,15 @@ pub use overlays::{
     TwoUiPopOver, TwoUiPopupMenu, TwoUiProgressDialog, TwoUiStartEndTimeDialog,
     TwoUiSuggestiveDialog, TwoUiTipPopup, TwoUiToastState, TwoUiTooltip,
 };
+pub use panes::{
+    compute_pane_widths, detect_predock_zone, FloatingPaneLayout, FloatingPaneMode,
+    FloatingPaneState, FloatingToolbarItem, NavRailItem, ResponsivePaneLayout, SideSheetEdge,
+    TwoUiFloatingToolbar, TwoUiNavigationRail, TwoUiSideSheet,
+};
 pub use scaffold::{
-    apply_borderless_window_resize, show_bottom_floating_bar, TwoUiScaffold, ScaffoldNavButton,
-    ScaffoldResponse,
+    apply_borderless_window_resize, show_bottom_floating_bar, ScaffoldNavButton,
+    ScaffoldResponse, SuggestAppBar, SuggestAppBarModel, SuggestAppBarResponse, TwoUiScaffold,
+    ViewPagerAppBar, ViewPagerAppBarResponse,
 };
 
 /// Shared `egui::Context` temp key syncing whether the primary [`TwoUiScaffold`]

@@ -111,16 +111,19 @@ pub mod prelude {
     pub use crate::widgets::TwoUiQrCode;
     #[cfg(feature = "layouts")]
     pub use crate::layouts::{
-        apply_borderless_window_resize, clamp_popup_pos, compute_popover_pos,
-        format_minutes_of_day, show_bottom_floating_bar, show_color_picker_dialog,
-        show_date_picker_dialog, show_sleep_picker_dialog, show_time_picker_dialog,
-        summarize_multi_select, AppInfoView, AppUpdateState, ColorPickerItem, DialogAction,
-        DrawerEntry, EditTextItem, GridMenuItem, ListPreferenceItem, MultiSelectItem,
-        PopOverPosition, PopupMenuEntry, ProgressDialogStyle, ScaffoldNavButton, ScaffoldResponse,
-        SeekBarItem, TwoUiBottomSheet, TwoUiContextMenuState, TwoUiDialog, TwoUiDrawer,
-        TwoUiGridMenuDialog, TwoUiPopOver, TwoUiPopupMenu, TwoUiProgressDialog, TwoUiScaffold,
-        TwoUiStartEndTimeDialog, TwoUiSuggestiveDialog, TwoUiTipPopup, TwoUiToastState,
-        TwoUiTooltip,
+        apply_borderless_window_resize, clamp_popup_pos, compute_pane_widths,
+        compute_popover_pos, detect_predock_zone, format_minutes_of_day, show_bottom_floating_bar,
+        show_color_picker_dialog, show_date_picker_dialog, show_sleep_picker_dialog,
+        show_time_picker_dialog, summarize_multi_select, AppInfoView, AppUpdateState,
+        ColorPickerItem, DialogAction, DrawerEntry, EditTextItem, FloatingPaneLayout,
+        FloatingPaneMode, FloatingPaneState, FloatingToolbarItem, GridMenuItem, ListPreferenceItem,
+        MultiSelectItem, NavRailItem, PopOverPosition, PopupMenuEntry, ProgressDialogStyle,
+        ResponsivePaneLayout, ScaffoldNavButton, ScaffoldResponse, SeekBarItem, SideSheetEdge,
+        SuggestAppBar, SuggestAppBarModel, SuggestAppBarResponse, TwoUiBottomSheet,
+        TwoUiContextMenuState, TwoUiDialog, TwoUiDrawer, TwoUiFloatingToolbar, TwoUiGridMenuDialog,
+        TwoUiNavigationRail, TwoUiPopOver, TwoUiPopupMenu, TwoUiProgressDialog, TwoUiScaffold,
+        TwoUiSideSheet, TwoUiStartEndTimeDialog, TwoUiSuggestiveDialog, TwoUiTipPopup,
+        TwoUiToastState, TwoUiTooltip, ViewPagerAppBar, ViewPagerAppBarResponse,
     };
 }
 

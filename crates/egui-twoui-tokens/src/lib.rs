@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn presence_lifecycle_enters_and_exits_smoothly() {
         let ctx = Context::default();
-        let id = egui::Id::new("presence_test");
+        let id = egui::Id::unique("presence_test");
 
         let (st0, rep0) = motion::animate_presence_at(&ctx, id, false, 0.2, 0.2, 0.0);
         assert!(!st0.visible);

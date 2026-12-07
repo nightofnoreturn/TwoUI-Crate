@@ -236,6 +236,42 @@ impl ShowcaseApp {
             self.toast.show_message(ctx, "Action undone!", 1.8);
         }
 
+        let content_bounds = ctx.content_rect();
+        TwoUiSideSheet::new("demo_side_sheet", "Inspector SideSheet")
+            .edge(SideSheetEdge::Right)
+            .width(340.0)
+            .show(ctx, &mut self.side_sheet_open, |ui| {
+                ui.add(
+                    OnboardingTipsItem::new("Desktop SideSheet")
+                        .icon(TwoUiIcon::Apps)
+                        .summary("Frosted right-edge panel with smooth slide enter/exit, backdrop scrim, and Esc dismiss."),
+                );
+                ui.add_space(8.0);
+                CardSection::new()
+                    .fill(theme.palette.surface_container)
+                    .show(ui, |ui| {
+                        SwitchItem::new(&mut self.dark_mode, "Dark Theme").show(ui);
+                        ui.add(CheckBoxItem::new(&mut self.card_check_val, "Pin Inspector").top_divider(true));
+                    });
+            });
+
+        FloatingPaneLayout::new("demo_floating_pane", &mut self.floating_pane)
+            .title("Floating Pane")
+            .show(ctx, content_bounds, |ui| {
+                ui.label("Switch between Floating, Side, or Bottom modes — or drag near right/bottom edges to dock.");
+                ui.add_space(8.0);
+                CardSection::new()
+                    .fill(theme.palette.surface_container)
+                    .show(ui, |ui| {
+                        ui.add(CardItem::new("Floating Mode").icon(TwoUiIcon::Apps));
+                        ui.add(
+                            CardItem::new("Resize Corner")
+                                .summary("Drag bottom-right grip when floating")
+                                .top_divider(true),
+                        );
+                    });
+            });
+
         self.toast.ui(ui);
     }
 }

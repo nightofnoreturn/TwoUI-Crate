@@ -1,9 +1,14 @@
 //! Collapsing AppBar scaffold with floating toolbar capsules, CSD window controls, and fast scrollbar.
 
+mod appbar_views;
 mod scrollbar;
 mod toolbar;
 mod window_controls;
 
+pub use appbar_views::{
+    SuggestAppBar, SuggestAppBarModel, SuggestAppBarResponse, ViewPagerAppBar,
+    ViewPagerAppBarResponse,
+};
 pub use window_controls::apply_borderless_window_resize;
 
 use egui::{
