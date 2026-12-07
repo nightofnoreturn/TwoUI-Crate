@@ -160,8 +160,8 @@ impl<'a> TwoUiButtonToggleGroup<'a> {
                                 }
                             }
                             ToggleGroupMode::Multi(flags) => {
+                                let active_count = flags.iter().filter(|&&v| v).count();
                                 if let Some(slot) = flags.get_mut(i) {
-                                    let active_count = flags.iter().filter(|&&v| v).count();
                                     if !(*slot && selection_required && active_count <= 1) {
                                         *slot = !*slot;
                                         changed = true;
@@ -255,7 +255,7 @@ impl<'a> TwoUiButtonToggleGroup<'a> {
                     resp.widget_info(|| {
                         WidgetInfo::selected(Role::Button, is_enabled, is_sel, item.label)
                     });
-                    combined = Some(match combined {
+                    combined = Some(match combined.take() {
                         Some(prev) => prev.union(resp),
                         None => resp,
                     });

@@ -119,8 +119,8 @@ impl<'a> TwoUiChipGroup<'a> {
                             }
                         }
                         ChipGroupMode::Multi(flags) => {
+                            let active_count = flags.iter().filter(|&&v| v).count();
                             if let Some(slot) = flags.get_mut(idx) {
-                                let active_count = flags.iter().filter(|&&v| v).count();
                                 if !(*slot && selection_required && active_count <= 1) {
                                     *slot = !*slot;
                                     changed = true;

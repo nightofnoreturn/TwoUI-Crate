@@ -1,6 +1,6 @@
 use egui::{
-    pos2, vec2, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Key, Layout, Margin,
-    Rect, Response, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
+    pos2, vec2, Align, Align2, CornerRadius, CursorIcon, Frame, Key, Layout, Margin, Rect,
+    Response, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{

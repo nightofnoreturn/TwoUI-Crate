@@ -133,7 +133,7 @@ impl<'a> TwoUiPageIndicator<'a> {
                     resp.widget_info(|| {
                         WidgetInfo::selected(Role::RadioButton, true, is_active, format!("Page {}", i + 1))
                     });
-                    combined = Some(match combined {
+                    combined = Some(match combined.take() {
                         Some(prev) => prev.union(resp),
                         None => resp,
                     });

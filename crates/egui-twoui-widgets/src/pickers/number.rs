@@ -113,7 +113,7 @@ impl Widget for TwoUiNumberPicker<'_> {
             ui.allocate_exact_size(vec2(self.width, self.height), Sense::click_and_drag());
 
         let now = ui.input(|i| i.time);
-        let wheel_id = Id::unique(("twoui_num_wheel", self.id_salt, ui.id()));
+        let wheel_id = Id::unique(("twoui_num_wheel", self.id_salt, ui.scope_id()));
         let mut wheel = ui.ctx().data(|d| d.get_temp::<WheelState>(wheel_id)).unwrap_or(WheelState {
             offset_px: 0.0,
             velocity: 0.0,
