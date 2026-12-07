@@ -220,7 +220,7 @@ impl<'a> ExpandableCard<'a> {
                     );
                     child.set_clip_rect(clip_r);
                     child.multiply_opacity(open_t);
-                    paint_divider(&child, DividerInset::Standard);
+                    paint_divider(&mut child, DividerInset::Standard);
                     Frame::NONE
                         .inner_margin(Margin::symmetric(20, 12))
                         .show(&mut child, |ui| add_body(ui));
