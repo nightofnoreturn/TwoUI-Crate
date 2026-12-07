@@ -5,8 +5,8 @@ use egui::{
     Ui, Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_spring, animate_toggle, colors::gray, ease_sine_out_80, font_id, interaction_factors,
-    theme_from_ui, SpringConfig, TwoUiFontWeight,
+    animate_spring, animate_toggle, ease_sine_out_80, font_id, interaction_factors,
+    theme_from_ui, tokens::gray, SpringConfig, TwoUiFontWeight,
 };
 
 /// Clamps `(low, high)` into `min..=max`, optionally snaps both to `step`, and enforces at

@@ -226,7 +226,7 @@ impl<'a> TwoUiDateRangePicker<'a> {
                 );
             }
 
-            let first_dow = weekday_sunday0(view_y, view_m, 1);
+            let first_dow = usize::from(weekday_sunday0(view_y, view_m, 1));
             let total_days = days_in_month(view_y, view_m);
             let rows = (first_dow + usize::from(total_days)).div_ceil(7).max(5);
             let row_h = 36.0;
