@@ -6,8 +6,8 @@ use egui::{InnerResponse, Response, Ui};
 use egui_twoui_widgets::{
     button::{TwoUiButton, TwoUiButtonStyle},
     card::{
-        paint_divider, CardItem, CardSection, DividerInset, SectionHeader, SwitchItem,
-        SwitchItemResponse,
+        paint_divider, CardItem, CardSection, CheckBoxItem, DividerInset, SectionHeader,
+        SwitchItem, SwitchItemResponse,
     },
     controls::{TwoUiCheckBox, TwoUiRadioButton, TwoUiSwitch},
     seekbar::{TwoUiSeekBar, SeekBarMode},
@@ -27,6 +27,7 @@ pub trait TwoUiExt {
     fn twoui_radio(&mut self, selected: bool, label: impl Into<String>) -> Response;
     fn twoui_card_item(&mut self, title: impl Into<String>) -> Response;
     fn twoui_switch_item(&mut self, checked: &mut bool, title: impl Into<String>) -> SwitchItemResponse;
+    fn twoui_checkbox_item(&mut self, checked: &mut bool, title: impl Into<String>) -> Response;
     fn twoui_seekbar(&mut self, value: &mut f32, range: RangeInclusive<f32>, mode: SeekBarMode) -> Response;
 }
 
@@ -86,6 +87,10 @@ impl TwoUiExt for Ui {
         title: impl Into<String>,
     ) -> SwitchItemResponse {
         SwitchItem::new(checked, title).show(self)
+    }
+
+    fn twoui_checkbox_item(&mut self, checked: &mut bool, title: impl Into<String>) -> Response {
+        self.add(CheckBoxItem::new(checked, title))
     }
 
     fn twoui_seekbar(

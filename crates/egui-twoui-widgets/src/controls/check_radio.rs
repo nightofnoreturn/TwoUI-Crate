@@ -91,6 +91,68 @@ impl<'a> TwoUiCheckBox<'a> {
         self.enabled = enabled;
         self
     }
+
+    /// Paints a circular checkbox centered at `center` without allocating UI space.
+    pub fn paint_only(
+        ui: &Ui,
+        anim_id: Id,
+        center: egui::Pos2,
+        checked: bool,
+        enabled: bool,
+        press_t: f32,
+    ) {
+        let theme = theme_from_ui(ui);
+        let p = &theme.palette;
+        let raw_t = ui
+            .ctx()
+            .animate_bool_with_time(anim_id, checked, 0.22);
+        let check_t = if checked {
+            ease_elastic_40(raw_t)
+        } else {
+            ease_sine_out_70(raw_t)
+        };
+
+        let r = (CONTROL_BOX_SIZE * 0.5) * (1.0 - 0.08 * press_t);
+        let alpha = if enabled { 1.0 } else { 0.4 };
+        let clamped_t = check_t.clamp(0.0, 1.0);
+
+        if raw_t > 0.01 {
+            ui.painter().circle_filled(
+                center,
+                r * (0.82 + 0.18 * check_t),
+                p.primary.gamma_multiply(clamped_t * alpha),
+            );
+        }
+        if raw_t < 0.99 {
+            let ring_color = p.text_muted.gamma_multiply((1.0 - raw_t) * alpha);
+            ui.painter()
+                .circle_stroke(center, r, Stroke::new(1.75, ring_color));
+        }
+        let draw_t = ease_sine_out_80(((raw_t - 0.18) / 0.82).clamp(0.0, 1.0));
+        if draw_t > 0.01 {
+            let s = CONTROL_BOX_SIZE;
+            let p0 = center + vec2(-0.27 * s, 0.02 * s);
+            let p1 = center + vec2(-0.07 * s, 0.23 * s);
+            let p2 = center + vec2(0.28 * s, -0.20 * s);
+            let l1 = p0.distance(p1);
+            let l2 = p1.distance(p2);
+            let dist = draw_t * (l1 + l2);
+            let chk_col = p.on_primary.gamma_multiply(alpha * draw_t.min(1.0));
+            let stroke = Stroke::new(2.1, chk_col);
+
+            let u1 = (dist / l1.max(1e-3)).clamp(0.0, 1.0);
+            let end1 = p0.lerp(p1, u1);
+            ui.painter().line_segment([p0, end1], stroke);
+            ui.painter().circle_filled(p0, 1.05, chk_col);
+            ui.painter().circle_filled(end1, 1.05, chk_col);
+            if dist > l1 {
+                let u2 = ((dist - l1) / l2.max(1e-3)).clamp(0.0, 1.0);
+                let end2 = p1.lerp(p2, u2);
+                ui.painter().line_segment([p1, end2], stroke);
+                ui.painter().circle_filled(end2, 1.05, chk_col);
+            }
+        }
+    }
 }
 
 impl Widget for TwoUiCheckBox<'_> {
@@ -115,16 +177,6 @@ impl Widget for TwoUiCheckBox<'_> {
             } else {
                 (0.0, 0.0)
             };
-            let raw_t = ui.ctx().animate_bool_with_time(
-                response.id.with("twoui_chk"),
-                *self.checked,
-                0.22,
-            );
-            let check_t = if *self.checked {
-                ease_elastic_40(raw_t)
-            } else {
-                ease_sine_out_70(raw_t)
-            };
 
             let circle_center = pos2(rect.left() + CONTROL_BOX_SIZE * 0.5 + 2.0, rect.center().y);
             if press_t > 0.001 {
@@ -135,46 +187,14 @@ impl Widget for TwoUiCheckBox<'_> {
                 );
             }
 
-            let r = (CONTROL_BOX_SIZE * 0.5) * (1.0 - 0.08 * press_t);
-            let alpha = if is_enabled { 1.0 } else { 0.4 };
-            let clamped_t = check_t.clamp(0.0, 1.0);
-
-            if raw_t > 0.01 {
-                ui.painter().circle_filled(
-                    circle_center,
-                    r * (0.82 + 0.18 * check_t),
-                    p.primary.gamma_multiply(clamped_t * alpha),
-                );
-            }
-            if raw_t < 0.99 {
-                let ring_color = p.text_muted.gamma_multiply((1.0 - raw_t) * alpha);
-                ui.painter()
-                    .circle_stroke(circle_center, r, Stroke::new(1.75, ring_color));
-            }
-            let draw_t = ease_sine_out_80(((raw_t - 0.18) / 0.82).clamp(0.0, 1.0));
-            if draw_t > 0.01 {
-                let s = CONTROL_BOX_SIZE;
-                let p0 = circle_center + vec2(-0.27 * s, 0.02 * s);
-                let p1 = circle_center + vec2(-0.07 * s, 0.23 * s);
-                let p2 = circle_center + vec2(0.28 * s, -0.20 * s);
-                let l1 = p0.distance(p1);
-                let l2 = p1.distance(p2);
-                let dist = draw_t * (l1 + l2);
-                let chk_col = p.on_primary.gamma_multiply(alpha * draw_t.min(1.0));
-                let stroke = Stroke::new(2.1, chk_col);
-
-                let u1 = (dist / l1.max(1e-3)).clamp(0.0, 1.0);
-                let end1 = p0.lerp(p1, u1);
-                ui.painter().line_segment([p0, end1], stroke);
-                ui.painter().circle_filled(p0, 1.05, chk_col);
-                ui.painter().circle_filled(end1, 1.05, chk_col);
-                if dist > l1 {
-                    let u2 = ((dist - l1) / l2.max(1e-3)).clamp(0.0, 1.0);
-                    let end2 = p1.lerp(p2, u2);
-                    ui.painter().line_segment([p1, end2], stroke);
-                    ui.painter().circle_filled(end2, 1.05, chk_col);
-                }
-            }
+            Self::paint_only(
+                ui,
+                response.id.with("twoui_chk"),
+                circle_center,
+                *self.checked,
+                is_enabled,
+                press_t,
+            );
 
             paint_control_label(ui, rect, text_galley, is_enabled, p);
         }

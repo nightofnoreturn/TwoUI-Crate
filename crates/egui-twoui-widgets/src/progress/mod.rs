@@ -1,10 +1,16 @@
-//! Linear and circular progress indicators.
+//! Linear, circular, geometric morphing, and page indicator progress widgets.
 //!
-//! Includes horizontal wave progress, 4-dot circular loader, determinate rings, and gradient sweeps.
+//! Includes horizontal wave progress, 4-dot circular loader, determinate rings, morphing polygon
+//! loader, clickable page indicators, and gradient sweeps.
 
+mod indicators;
 mod linear;
 mod spinner;
 
+pub use indicators::{
+    clamp_page_index, morph_radius_at, PageIndicatorSize, TwoUiLoadingIndicator,
+    TwoUiPageIndicator,
+};
 pub use linear::TwoUiProgressBar;
 pub use spinner::{TwoUiSpinner, SpinnerSize};
 

@@ -86,16 +86,23 @@ pub mod prelude {
     pub use crate::ext::TwoUiExt;
     #[cfg(feature = "widgets")]
     pub use crate::widgets::{
-        color32_to_hsva, days_in_month, hsva_to_color32, is_leap_year, paint_badge, paint_divider,
-        weekday_sunday0, BottomNavBar, BottomNavItem, BottomNavOverflowItem, CardItem, CardSection,
-        DatePickerMode, DividerButtonItem, DividerInset, MainTabBar, TwoUiActionModeBar,
-        TwoUiButton, TwoUiButtonStyle, TwoUiCheckBox, TwoUiChip, TwoUiColorPicker, TwoUiDatePicker,
-        TwoUiDividerButtonLayout, TwoUiDropdown, TwoUiIconButton, TwoUiIndexScroll,
-        TwoUiNumberPicker, TwoUiPreferenceCaption, TwoUiProgressBar, TwoUiRadioButton,
-        TwoUiSearchBar, TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro, TwoUiSleepTimePicker,
-        TwoUiSnackBarState, TwoUiSpinner, TwoUiSwitch, TwoUiSwitchBar, TwoUiTimePicker, RadioItem,
-        RelativeLinksCard, SectionHeader, SeekBarMode, SpinnerSize, SubTabBar, SubTabStyle,
-        SuggestionCard, SwitchItem, TipsCard,
+        clamp_page_index, color32_to_hsva, compute_visible_count, days_in_month,
+        filter_suggestions, hsva_to_color32, is_leap_year, morph_radius_at, paint_badge,
+        paint_divider, snap_rating, weekday_sunday0, BottomNavBar, BottomNavItem,
+        BottomNavOverflowItem, CardItem, CardSection, CheckBoxItem, ChipGroupItem,
+        ChipGroupResponse, DatePickerMode, DividerButtonItem, DividerInset, MainTabBar,
+        OverflowActionItem, PageIndicatorSize, RadioItem, RelativeLinksCard, SearchHighlighter,
+        SectionHeader, SeekBarMode, SpinnerSize, SplitMenuItem, SubTabBar, SubTabStyle,
+        SuggestionCard, SwitchItem, TipsCard, ToggleGroupItem, TwoUiActionModeBar,
+        TwoUiAutoComplete, TwoUiAutoCompleteResponse, TwoUiButton, TwoUiButtonStyle,
+        TwoUiButtonToggleGroup, TwoUiCheckBox, TwoUiChip, TwoUiChipGroup, TwoUiColorPicker,
+        TwoUiDatePicker, TwoUiDividerButtonLayout, TwoUiDropdown, TwoUiIconButton,
+        TwoUiIndexScroll, TwoUiLoadingIndicator, TwoUiNumberPicker, TwoUiOverflowRow,
+        TwoUiPageIndicator, TwoUiPreferenceCaption, TwoUiProgressBar, TwoUiRadioButton,
+        TwoUiRatingBar, TwoUiSearchBar, TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro,
+        TwoUiSleepTimePicker, TwoUiSnackBarState, TwoUiSpinner, TwoUiSplitButton,
+        TwoUiSplitButtonResponse, TwoUiSwitch, TwoUiSwitchBar, TwoUiTextField,
+        TwoUiTextFieldResponse, TwoUiTimePicker, TwoUiToggleButton,
     };
     #[cfg(all(feature = "widgets", feature = "qrcode"))]
     pub use crate::widgets::TwoUiQrCode;

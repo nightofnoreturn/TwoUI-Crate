@@ -25,9 +25,19 @@ impl ShowcaseApp {
                     ui.add(TwoUiSpinner::indeterminate(SpinnerSize::Medium));
                     ui.add(TwoUiSpinner::indeterminate(SpinnerSize::Large));
                     ui.add(TwoUiSpinner::indeterminate(SpinnerSize::XLarge));
+                    ui.add(TwoUiLoadingIndicator::new().size(40.0));
+                    ui.add(TwoUiLoadingIndicator::new().size(44.0).contained(true));
                 });
 
                 ui.add(TwoUiProgressBar::indeterminate());
+
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    TwoUiPageIndicator::new("prog_pager_sm", 5, &mut self.pager_idx).show(ui);
+                    TwoUiPageIndicator::new("prog_pager_lg", 5, &mut self.pager_idx)
+                        .size(PageIndicatorSize::Large)
+                        .show(ui);
+                });
             });
 
         SectionHeader::new("Determinate & Gradient").show(ui);

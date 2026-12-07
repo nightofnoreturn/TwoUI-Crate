@@ -84,6 +84,121 @@ impl ShowcaseApp {
                 });
             });
 
+        SectionHeader::new("Controls, Groups & Overflow").show(ui);
+        CardSection::new()
+            .inner_margin(Margin::symmetric(18, 14))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 12.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(12.0, 10.0);
+                    ui.add(TwoUiRatingBar::new(&mut self.rating_val));
+                    ui.add(
+                        TwoUiToggleButton::new(&mut self.toggle_btn_on, "Pinned")
+                            .icon(TwoUiIcon::Bookmark),
+                    );
+                    let split_items = [
+                        SplitMenuItem::new("Save As").icon(TwoUiIcon::Edit),
+                        SplitMenuItem::new("Duplicate").icon(TwoUiIcon::Copy),
+                        SplitMenuItem::new("Share Link").icon(TwoUiIcon::Share),
+                    ];
+                    let split_resp =
+                        TwoUiSplitButton::new("widgets_split", "Export", &split_items)
+                            .icon(TwoUiIcon::Share)
+                            .show(ui);
+                    if split_resp.primary_clicked {
+                        self.toast
+                            .show_message(ui.ctx(), "Export triggered", 1.8);
+                    } else if let Some(idx) = split_resp.menu_clicked {
+                        self.toast.show_message(
+                            ui.ctx(),
+                            format!("Split menu: {}", split_items[idx].label),
+                            1.8,
+                        );
+                    }
+                });
+
+                let group_items = [
+                    ToggleGroupItem::new("Day"),
+                    ToggleGroupItem::new("Week"),
+                    ToggleGroupItem::new("Month"),
+                ];
+                TwoUiButtonToggleGroup::single(
+                    "widgets_seg_group",
+                    &group_items,
+                    &mut self.toggle_group_idx,
+                )
+                .show(ui);
+
+                let overflow_actions = [
+                    OverflowActionItem::new("Edit").icon(TwoUiIcon::Edit),
+                    OverflowActionItem::new("Copy").icon(TwoUiIcon::Copy),
+                    OverflowActionItem::new("Share").icon(TwoUiIcon::Share),
+                    OverflowActionItem::new("Filter").icon(TwoUiIcon::Filter),
+                    OverflowActionItem::new("Delete").icon(TwoUiIcon::Delete),
+                ];
+                if let Some(act_idx) =
+                    TwoUiOverflowRow::new("widgets_overflow", &overflow_actions).show(ui)
+                {
+                    self.toast.show_message(
+                        ui.ctx(),
+                        format!("Action: {}", overflow_actions[act_idx].label),
+                        1.8,
+                    );
+                }
+            });
+
+        SectionHeader::new("Form Inputs & AutoComplete").show(ui);
+        CardSection::new()
+            .inner_margin(Margin::symmetric(16, 14))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 12.0;
+                TwoUiTextField::new("tf_workspace", &mut self.tf_name)
+                    .label("Workspace Name")
+                    .placeholder("Enter display title")
+                    .helper_text("Supports keyboard focus, Esc, and inline clear")
+                    .leading_icon(TwoUiIcon::Edit)
+                    .clearable(true)
+                    .max_chars(32)
+                    .show(ui);
+
+                let pw_err = if !self.tf_password.is_empty() && self.tf_password.chars().count() < 6 {
+                    Some("Use at least 6 characters".to_owned())
+                } else {
+                    None
+                };
+                TwoUiTextField::new("tf_passcode", &mut self.tf_password)
+                    .label("Access Key")
+                    .placeholder("Optional secret")
+                    .leading_icon(TwoUiIcon::Lock)
+                    .password(true)
+                    .outlined(true)
+                    .error_if(pw_err)
+                    .show(ui);
+
+                TwoUiTextField::new("tf_notes", &mut self.tf_notes)
+                    .label("Release Notes")
+                    .placeholder("Multiline summary...")
+                    .multiline_rows(2)
+                    .max_chars(140)
+                    .show(ui);
+
+                let tag_catalog = [
+                    "Accent Blue",
+                    "Dark Mode",
+                    "Desktop Layout",
+                    "Frosted Glass",
+                    "High Contrast",
+                    "Keyboard Nav",
+                    "Trackpad Scroll",
+                    "Wide Pane",
+                ];
+                TwoUiAutoComplete::new("ac_tags", &mut self.ac_query, &tag_catalog)
+                    .label("Filter Tags")
+                    .placeholder("Search or press Down/Enter...")
+                    .tokens(&mut self.ac_tags)
+                    .show(ui);
+            });
+
         SectionHeader::new("Chips, Dropdown & SearchBar").show(ui);
         CardSection::new()
             .inner_margin(Margin::symmetric(16, 14))
@@ -107,6 +222,15 @@ impl ShowcaseApp {
                         }
                     }
                 });
+
+                let cg_items = [
+                    ChipGroupItem::new("Desktop"),
+                    ChipGroupItem::new("Keyboard"),
+                    ChipGroupItem::new("Mouse").icon(TwoUiIcon::Filter),
+                ];
+                TwoUiChipGroup::single(&cg_items, &mut self.chip_group_sel)
+                    .selection_required(true)
+                    .show(ui);
 
                 let entries = ["Item 1", "Item 2", "Item 3", "Item 4"];
                 if TwoUiDropdown::new("widgets_spinner", &entries, &mut self.dropdown_idx)
@@ -169,6 +293,12 @@ impl ShowcaseApp {
                 .user_updatable_summary(true)
                 .top_divider(true)
                 .show(ui);
+            ui.add(
+                CheckBoxItem::new(&mut self.card_check_val, "CheckBoxItemView")
+                    .icon(TwoUiIcon::Bookmark)
+                    .summary("Desktop row checkbox with state animation")
+                    .top_divider(true),
+            );
             for i in 0..3 {
                 if ui
                     .add(

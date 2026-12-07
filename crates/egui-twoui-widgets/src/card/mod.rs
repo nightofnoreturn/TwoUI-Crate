@@ -10,7 +10,7 @@ pub use item::CardItem;
 pub use links::RelativeLinksCard;
 pub use section::{paint_divider, CardSection, DividerInset, TwoUiPreferenceCaption, SectionHeader};
 pub use tips_suggestion::{SuggestionCard, SuggestionCardResponse, TipsCard, TipsCardResponse};
-pub use toggle_items::{RadioItem, SwitchItem, SwitchItemResponse};
+pub use toggle_items::{CheckBoxItem, RadioItem, SwitchItem, SwitchItemResponse};
 
 use std::sync::Arc;
 

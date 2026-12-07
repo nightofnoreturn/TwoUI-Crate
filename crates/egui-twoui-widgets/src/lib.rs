@@ -13,22 +13,34 @@ pub mod seekbar;
 pub mod tabs;
 
 pub use button::{
-    DividerButtonItem, TwoUiButton, TwoUiButtonStyle, TwoUiChip, TwoUiDividerButtonLayout,
-    TwoUiIconButton, TwoUiSwitchBar,
+    compute_visible_count, ChipGroupItem, ChipGroupResponse, DividerButtonItem,
+    OverflowActionItem, SplitMenuItem, ToggleGroupItem, TwoUiButton, TwoUiButtonStyle,
+    TwoUiButtonToggleGroup, TwoUiChip, TwoUiChipGroup, TwoUiDividerButtonLayout,
+    TwoUiIconButton, TwoUiOverflowRow, TwoUiSplitButton, TwoUiSplitButtonResponse,
+    TwoUiSwitchBar,
 };
 pub use card::{
-    paint_divider, CardItem, CardSection, DividerInset, TwoUiPreferenceCaption, RadioItem,
-    RelativeLinksCard, SectionHeader, SuggestionCard, SwitchItem, TipsCard,
+    paint_divider, CardItem, CardSection, CheckBoxItem, DividerInset, TwoUiPreferenceCaption,
+    RadioItem, RelativeLinksCard, SectionHeader, SuggestionCard, SwitchItem, TipsCard,
 };
-pub use controls::{paint_badge, TwoUiCheckBox, TwoUiRadioButton, TwoUiSwitch};
+pub use controls::{
+    paint_badge, snap_rating, TwoUiCheckBox, TwoUiRadioButton, TwoUiRatingBar, TwoUiSwitch,
+    TwoUiToggleButton,
+};
 pub use extras::{TwoUiActionModeBar, TwoUiIndexScroll, TwoUiSnackBarState};
-pub use input::{TwoUiDropdown, TwoUiSearchBar};
+pub use input::{
+    filter_suggestions, SearchHighlighter, TwoUiAutoComplete, TwoUiAutoCompleteResponse,
+    TwoUiDropdown, TwoUiSearchBar, TwoUiTextField, TwoUiTextFieldResponse,
+};
 pub use pickers::{
     color32_to_hsva, days_in_month, hsva_to_color32, is_leap_year, weekday_sunday0,
     DatePickerMode, TwoUiColorPicker, TwoUiDatePicker, TwoUiNumberPicker, TwoUiSleepTimePicker,
     TwoUiTimePicker,
 };
-pub use progress::{TwoUiProgressBar, TwoUiSpinner, SpinnerSize};
+pub use progress::{
+    clamp_page_index, morph_radius_at, PageIndicatorSize, TwoUiLoadingIndicator,
+    TwoUiPageIndicator, TwoUiProgressBar, TwoUiSpinner, SpinnerSize,
+};
 #[cfg(feature = "qrcode")]
 pub use qrcode::TwoUiQrCode;
 pub use seekbar::{TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro, SeekBarMode};

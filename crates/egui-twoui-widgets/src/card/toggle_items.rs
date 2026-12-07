@@ -4,11 +4,12 @@ use egui::{
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, paint_state_overlay, recoil_rect, theme_from_ui, tokens::dimens,
+    interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect, theme_from_ui,
+    tokens::dimens,
 };
 
 use super::{layout_row_galleys, paint_divider, DividerInset};
-use crate::controls::{paint_badge, TwoUiRadioButton, TwoUiSwitch};
+use crate::controls::{paint_badge, TwoUiCheckBox, TwoUiRadioButton, TwoUiSwitch};
 
 /// Response returned by [`SwitchItem`] so callers can inspect row clicks vs switch toggles
 /// (especially when `separate_switch(true)` is enabled).
@@ -445,6 +446,189 @@ impl Widget for RadioItem {
 
         response.widget_info(|| {
             WidgetInfo::selected(Role::RadioButton, is_enabled, self.selected, &self.title)
+        });
+        response
+    }
+}
+
+/// Full-row checkbox selection item, completing the switch / radio / checkbox list row trio.
+pub struct CheckBoxItem<'a> {
+    checked: &'a mut bool,
+    title: String,
+    summary: Option<String>,
+    leading_icon: Option<TwoUiIcon>,
+    icon_tint: Option<Color32>,
+    badge: Option<String>,
+    show_top_divider: bool,
+    enabled: bool,
+}
+
+impl<'a> CheckBoxItem<'a> {
+    pub fn new(checked: &'a mut bool, title: impl Into<String>) -> Self {
+        Self {
+            checked,
+            title: title.into(),
+            summary: None,
+            leading_icon: None,
+            icon_tint: None,
+            badge: None,
+            show_top_divider: false,
+            enabled: true,
+        }
+    }
+
+    pub fn summary(mut self, summary: impl Into<String>) -> Self {
+        self.summary = Some(summary.into());
+        self
+    }
+
+    pub fn icon(mut self, icon: TwoUiIcon) -> Self {
+        self.leading_icon = Some(icon);
+        self
+    }
+
+    pub fn icon_tint(mut self, color: Color32) -> Self {
+        self.icon_tint = Some(color);
+        self
+    }
+
+    pub fn badge(mut self, badge: impl Into<String>) -> Self {
+        self.badge = Some(badge.into());
+        self
+    }
+
+    pub fn top_divider(mut self, show: bool) -> Self {
+        self.show_top_divider = show;
+        self
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+}
+
+impl Widget for CheckBoxItem<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let theme = theme_from_ui(ui);
+        let p = &theme.palette;
+        let is_enabled = self.enabled && ui.is_enabled();
+
+        if self.show_top_divider {
+            paint_divider(ui, DividerInset::WithLeading);
+        }
+
+        let width = ui.available_width().max(120.0);
+        let left_pad = dimens::LIST_HORIZONTAL_PADDING;
+        let chk_slot = 38.0;
+        let icon_slot = if self.leading_icon.is_some() { 34.0 } else { 0.0 };
+        let text_avail =
+            (width - left_pad - dimens::LIST_HORIZONTAL_PADDING - chk_slot - icon_slot).max(60.0);
+
+        let title_col = if is_enabled {
+            p.text_primary
+        } else {
+            p.text_disabled
+        };
+        let summary_col = if is_enabled {
+            p.text_muted
+        } else {
+            p.text_disabled
+        };
+        let row_text = layout_row_galleys(
+            ui,
+            &self.title,
+            title_col,
+            self.summary.as_deref(),
+            summary_col,
+            text_avail,
+        );
+        let height = (row_text.block_height + 24.0).max(dimens::LIST_ITEM_MIN_HEIGHT);
+
+        let sense = if is_enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
+
+        if is_enabled && response.clicked() {
+            *self.checked = !*self.checked;
+            response.mark_changed();
+        }
+
+        if ui.is_rect_visible(rect) {
+            let (press_t, hover_t) = if is_enabled {
+                interaction_factors(ui, &response)
+            } else {
+                (0.0, 0.0)
+            };
+            let paint_rect = recoil_rect(rect, press_t, 1.0);
+            let overlay_rect = paint_rect.shrink2(vec2(6.0, 2.0));
+            let overlay_r = CornerRadius::same(20);
+            paint_state_overlay(ui, overlay_rect, overlay_r, p, hover_t, press_t);
+            if is_enabled {
+                paint_touch_ripple(ui, overlay_rect, overlay_r, p, &response);
+            }
+
+            let chk_center = pos2(paint_rect.left() + left_pad + 11.0, paint_rect.center().y);
+            TwoUiCheckBox::paint_only(
+                ui,
+                response.id.with("chk_row"),
+                chk_center,
+                *self.checked,
+                is_enabled,
+                press_t,
+            );
+
+            let mut cursor_x = paint_rect.left() + left_pad + chk_slot;
+            if let Some(icon) = self.leading_icon {
+                let tint = self.icon_tint.unwrap_or(p.text_primary);
+                let tint = if is_enabled {
+                    tint
+                } else {
+                    tint.gamma_multiply(0.4)
+                };
+                let icon_active = *self.checked
+                    || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
+                icon.paint_for_state(
+                    ui,
+                    response.id,
+                    Rect::from_center_size(
+                        pos2(cursor_x + 11.0, paint_rect.center().y),
+                        Vec2::splat(20.0),
+                    ),
+                    tint,
+                    icon_active,
+                );
+                cursor_x += icon_slot;
+            }
+
+            let text_top = paint_rect.center().y - row_text.block_height * 0.5;
+            let title_size = row_text.title.size();
+            ui.painter()
+                .galley(pos2(cursor_x, text_top), row_text.title, title_col);
+
+            if let Some(badge) = &self.badge {
+                let bx = (cursor_x + title_size.x + 14.0).min(paint_rect.right() - 24.0);
+                paint_badge(ui, pos2(bx, text_top + title_size.y * 0.45), badge);
+            }
+
+            if let Some(sg) = row_text.summary {
+                ui.painter().galley(
+                    pos2(cursor_x, text_top + title_size.y + 3.0),
+                    sg,
+                    summary_col,
+                );
+            }
+        }
+
+        let checked_val = *self.checked;
+        response.widget_info(|| {
+            WidgetInfo::selected(Role::CheckBox, is_enabled, checked_val, &self.title)
         });
         response
     }
