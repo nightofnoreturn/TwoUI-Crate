@@ -66,6 +66,8 @@ impl ShowcaseApp {
                 .expanded(self.rail_expanded)
                 .show(ui);
 
+            let current_pane_selected = self.pane_selected;
+            let mut next_pane_selected = current_pane_selected;
             ResponsivePaneLayout::new("nav_resp_pane", &mut self.pane_split)
                 .height(230.0)
                 .collapse_breakpoint(460.0)
@@ -80,13 +82,13 @@ impl ShowcaseApp {
                         for (idx, (title, sub)) in topics.iter().enumerate() {
                             if ui
                                 .add(
-                                    RadioItem::new(self.pane_selected == idx, *title)
+                                    RadioItem::new(current_pane_selected == idx, *title)
                                         .summary(*sub)
                                         .top_divider(idx > 0),
                                 )
                                 .clicked()
                             {
-                                self.pane_selected = idx;
+                                next_pane_selected = idx;
                             }
                         }
                     },
@@ -101,7 +103,7 @@ impl ShowcaseApp {
                             "Drag the FloatingPane header near the right or bottom edge to preview docking.",
                             "Press Esc or click outside the frosted sheet to dismiss smoothly.",
                         ];
-                        let sel = self.pane_selected.min(2);
+                        let sel = current_pane_selected.min(2);
                         ui.add(
                             OnboardingTipsItem::new(titles[sel])
                                 .icon(rail_items[self.rail_idx.min(2)].icon)
@@ -130,6 +132,7 @@ impl ShowcaseApp {
                         }
                     },
                 );
+            self.pane_selected = next_pane_selected;
         });
 
         SectionHeader::new("SubTabBar").show(ui);

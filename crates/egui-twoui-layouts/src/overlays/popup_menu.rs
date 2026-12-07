@@ -171,7 +171,6 @@ struct MenuNavMem {
 }
 
 struct MenuLevelSpec<'a> {
-    level: usize,
     entries: &'a [PopupMenuEntry],
     pos: Pos2,
     focused_row: Option<usize>,
@@ -689,7 +688,6 @@ impl<'a> TwoUiPopupMenu<'a> {
                 ctx,
                 Id::unique((self.id_salt, "pm_lvl", lvl)),
                 &MenuLevelSpec {
-                    level: lvl,
                     entries,
                     pos,
                     focused_row,

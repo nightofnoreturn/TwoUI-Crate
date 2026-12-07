@@ -2,7 +2,7 @@
 
 use egui::{
     pos2, vec2, Align, Align2, Area, Color32, CornerRadius, FontFamily, FontId, Id, Layout,
-    Margin, Order, RichText, Sense, Ui, Vec2,
+    Order, RichText, Sense, Ui,
 };
 use egui_twoui::{
     feedback::{interaction_factors, paint_state_overlay, recoil_rect},
