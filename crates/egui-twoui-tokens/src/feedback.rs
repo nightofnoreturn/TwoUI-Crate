@@ -297,7 +297,9 @@ pub fn paint_touch_ripple(
         });
         if down && !state.was_down {
             let safe = rect.shrink(1.0);
-            let raw = response.interact_pointer_pos().unwrap_or(rect.center());
+            let raw = response
+                .interact_pointer_pos()
+                .unwrap_or_else(|| rect.center());
             state.origin = pos2(
                 raw.x.clamp(safe.left(), safe.right()),
                 raw.y.clamp(safe.top(), safe.bottom()),
@@ -325,9 +327,13 @@ pub fn paint_touch_ripple(
 
     if fade <= 0.001 {
         ctx.data_mut(|d| {
-            if let Some(st) = d.get_temp_mut::<TouchRippleMem>(key) {
-                st.active = false;
-            }
+            d.insert_temp(
+                key,
+                TouchRippleMem {
+                    active: false,
+                    ..mem
+                },
+            );
         });
         return;
     }
