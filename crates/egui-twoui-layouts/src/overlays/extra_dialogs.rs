@@ -8,7 +8,7 @@ use egui_twoui_tokens::{
     recoil_rect, show_frosted_frame, theme_from_ctx, ElevationTier, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
-    button::{TwoUiButton, TwoUiButtonStyle},
+    button::TwoUiButton,
     controls::paint_badge,
     progress::{SpinnerSize, TwoUiLoadingIndicator, TwoUiProgressBar, TwoUiSpinner},
 };

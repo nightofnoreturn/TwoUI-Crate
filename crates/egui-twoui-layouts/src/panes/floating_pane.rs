@@ -4,7 +4,7 @@ use egui::{
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_presence_ctx, animate_spring, font_id_for, interaction_factors, paint_touch_ripple,
+    animate_presence_ctx, animate_spring_ctx, font_id_for, interaction_factors, paint_touch_ripple,
     recoil_rect, show_frosted_frame, theme_from_ctx, ElevationTier, SpringConfig, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
@@ -213,26 +213,26 @@ impl<'a> FloatingPaneLayout<'a> {
             )
         } else {
             (
-                animate_spring(
+                animate_spring_ctx(
                     ctx,
                     Id::unique((self.id_salt, "fp_x")),
                     target_rect.left(),
                     SpringConfig::SNAPPY,
                 ),
-                animate_spring(
+                animate_spring_ctx(
                     ctx,
                     Id::unique((self.id_salt, "fp_y")),
                     target_rect.top(),
                     SpringConfig::SNAPPY,
                 ),
-                animate_spring(
+                animate_spring_ctx(
                     ctx,
                     Id::unique((self.id_salt, "fp_w")),
                     target_rect.width(),
                     SpringConfig::SNAPPY,
                 )
                 .max(220.0),
-                animate_spring(
+                animate_spring_ctx(
                     ctx,
                     Id::unique((self.id_salt, "fp_h")),
                     target_rect.height(),

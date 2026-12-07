@@ -5,7 +5,7 @@ use egui::{
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_presence_ctx, font_id, interaction_factors, interactive_fill, paint_touch_ripple,
-    recoil_rect, show_frosted_frame, theme_from_ui, ElevationTier, TwoUiFontWeight,
+    recoil_rect, show_frosted_frame, ElevationTier, TwoUiFontWeight,
 };
 
 /// Clamps a top-left popup position inside `viewport` (shrunk by `margin`) without clipping
