@@ -1,13 +1,13 @@
 //! Full expanded floating drawer card for [`super::TwoUiDrawer`].
 
 use egui::{
-    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Color32, CornerRadius, FontFamily,
-    FontId, Frame, Layout, Panel, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Color32, CornerRadius, CursorIcon,
+    FontFamily, FontId, Frame, Layout, Panel, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     concentric_radius, dimens, elevation_shadow, font_id, interaction_factors,
-    paint_pill_press_ripple, ElevationTier, TwoUiFontWeight, TwoUiTheme,
+    paint_touch_ripple, ElevationTier, TwoUiFontWeight, TwoUiTheme,
 };
 use egui_twoui_widgets::button::TwoUiIconButton;
 
@@ -177,6 +177,7 @@ pub(crate) fn paint_full_drawer_panel(
                                     let w = ui.available_width().max(1.0);
                                     let (rect, resp) =
                                         ui.allocate_exact_size(vec2(w, 46.0), Sense::click());
+                                    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
 
                                     if interpolated_alpha > 0.25
                                         && resp.clicked()
@@ -187,7 +188,7 @@ pub(crate) fn paint_full_drawer_panel(
                                     }
 
                                     if ui.is_rect_visible(rect) {
-                                        let (press_t, hover_t) = interaction_factors(ui, &resp);
+                                        let (_press_t, hover_t) = interaction_factors(ui, &resp);
 
                                         if is_sel {
                                             ui.painter().rect_filled(
@@ -205,13 +206,7 @@ pub(crate) fn paint_full_drawer_panel(
                                                     .gamma_multiply(hover_t * interpolated_alpha),
                                             );
                                         }
-                                        paint_pill_press_ripple(
-                                            ui,
-                                            rect,
-                                            item_radius,
-                                            p,
-                                            press_t * interpolated_alpha,
-                                        );
+                                        paint_touch_ripple(ui, rect, item_radius, p, &resp);
 
                                         let icon_col = (if is_sel {
                                             p.primary_high
@@ -225,7 +220,13 @@ pub(crate) fn paint_full_drawer_panel(
                                         );
                                         let icon_active =
                                             is_sel || resp.hovered() || resp.is_pointer_button_down_on();
-                                        icon.for_state(icon_active).paint(ui, icon_rect, icon_col);
+                                        icon.paint_for_state(
+                                            ui,
+                                            resp.id,
+                                            icon_rect,
+                                            icon_col,
+                                            icon_active,
+                                        );
 
                                         let text_col = (if is_sel {
                                             p.text_primary

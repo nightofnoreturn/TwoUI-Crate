@@ -18,9 +18,6 @@ pub fn show_color_picker_dialog(
     color: &mut Color32,
     draft: &mut Color32,
 ) -> Option<Color32> {
-    if !*open {
-        return None;
-    }
     let clicked = TwoUiDialog::new(id_salt, "Select color")
         .action(DialogAction::cancel("Cancel"))
         .action(DialogAction::primary("Done"))

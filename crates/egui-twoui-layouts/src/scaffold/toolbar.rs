@@ -1,11 +1,11 @@
 //! Sticky AppBar and floating toolbar pill row for [`super::TwoUiScaffold`].
 
 use egui::{
-    pos2, vec2, Align, Area, Color32, CornerRadius, Id, Layout, Order, Rect, Sense, Ui, UiBuilder,
+    pos2, vec2, Align, Area, CornerRadius, Id, Layout, Order, Rect, Sense, Ui, UiBuilder,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    dimens, font_id, paint_frosted_surface, ElevationTier, TwoUiFontWeight, TwoUiPalette,
+    dimens, font_id, paint_frosted_surface_elevated, ElevationTier, TwoUiFontWeight, TwoUiPalette,
 };
 use egui_twoui_widgets::button::TwoUiIconButton;
 
@@ -68,14 +68,14 @@ pub(crate) fn render_sticky_toolbar(
                 let nav_outer =
                     Rect::from_min_size(pos2(left_cursor_x, row_rect.top()), vec2(44.0, row_h));
                 if projection_t > 0.01 {
-                    paint_frosted_surface(
+                    paint_frosted_surface_elevated(
                         ui,
                         nav_outer,
                         CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS),
-                        p.floating_projection.gamma_multiply(projection_t),
-                        Color32::TRANSPARENT,
+                        p.floating_projection,
                         ElevationTier::Sm,
                         dark,
+                        projection_t,
                     );
                 }
                 let mut btn_ui = ui.new_child(
@@ -106,14 +106,14 @@ pub(crate) fn render_sticky_toolbar(
             );
 
             if projection_t > 0.01 {
-                paint_frosted_surface(
+                paint_frosted_surface_elevated(
                     ui,
                     cluster_rect,
                     CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS),
-                    p.floating_projection.gamma_multiply(projection_t),
-                    Color32::TRANSPARENT,
+                    p.floating_projection,
                     ElevationTier::Sm,
                     dark,
+                    projection_t,
                 );
             }
 

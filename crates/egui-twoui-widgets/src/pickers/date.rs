@@ -69,54 +69,56 @@ impl<'a> TwoUiDatePicker<'a> {
                 let m_w = if wide { 92.0 } else { 78.0 };
                 let d_w = if wide { 92.0 } else { 82.0 };
                 let content_w = y_w + spacing + m_w + spacing + d_w;
-                centered_column(ui, content_w, |ui| {
-                    ui.allocate_ui_with_layout(
-                        vec2(content_w, wheel_h),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
-                            ui.spacing_mut().item_spacing.x = spacing;
-                            let mut y = *self.year;
-                            let mut m = i32::from(*self.month);
-                            let mut d = i32::from(*self.day);
+                ui.push_id(self.id_salt, |ui| {
+                    centered_column(ui, content_w, |ui| {
+                        ui.allocate_ui_with_layout(
+                            vec2(content_w, wheel_h),
+                            Layout::left_to_right(Align::Center),
+                            |ui| {
+                                ui.spacing_mut().item_spacing.x = spacing;
+                                let mut y = *self.year;
+                                let mut m = i32::from(*self.month);
+                                let mut d = i32::from(*self.day);
 
-                            if ui
-                                .add(
-                                    TwoUiNumberPicker::new(self.id_salt, &mut y, 1970, 2099)
-                                        .width(y_w)
-                                        .wrap_around(false),
-                                )
-                                .changed()
-                            {
-                                *self.year = y;
-                                changed = true;
-                            }
-                            if ui
-                                .add(
-                                    TwoUiNumberPicker::new("dp_m", &mut m, 1, 12)
-                                        .width(m_w)
-                                        .displayed_labels(&MONTHS_SHORT),
-                                )
-                                .changed()
-                            {
-                                *self.month = m as u8;
-                                changed = true;
-                            }
-                            let max_d = i32::from(days_in_month(*self.year, *self.month));
-                            d = d.clamp(1, max_d);
-                            *self.day = d as u8;
-                            if ui
-                                .add(
-                                    TwoUiNumberPicker::new("dp_d", &mut d, 1, max_d)
-                                        .width(d_w)
-                                        .min_digits(2),
-                                )
-                                .changed()
-                            {
-                                *self.day = d.clamp(1, max_d) as u8;
-                                changed = true;
-                            }
-                        },
-                    );
+                                if ui
+                                    .add(
+                                        TwoUiNumberPicker::new("dp_y", &mut y, 1970, 2099)
+                                            .width(y_w)
+                                            .wrap_around(false),
+                                    )
+                                    .changed()
+                                {
+                                    *self.year = y;
+                                    changed = true;
+                                }
+                                if ui
+                                    .add(
+                                        TwoUiNumberPicker::new("dp_m", &mut m, 1, 12)
+                                            .width(m_w)
+                                            .displayed_labels(&MONTHS_SHORT),
+                                    )
+                                    .changed()
+                                {
+                                    *self.month = m as u8;
+                                    changed = true;
+                                }
+                                let max_d = i32::from(days_in_month(*self.year, *self.month));
+                                d = d.clamp(1, max_d);
+                                *self.day = d as u8;
+                                if ui
+                                    .add(
+                                        TwoUiNumberPicker::new("dp_d", &mut d, 1, max_d)
+                                            .width(d_w)
+                                            .min_digits(2),
+                                    )
+                                    .changed()
+                                {
+                                    *self.day = d.clamp(1, max_d) as u8;
+                                    changed = true;
+                                }
+                            },
+                        );
+                    });
                 });
             }
             DatePickerMode::Calendar | DatePickerMode::WeekSelect => {

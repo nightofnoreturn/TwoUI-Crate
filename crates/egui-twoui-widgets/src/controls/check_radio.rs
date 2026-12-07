@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use egui::{
-    pos2, vec2, Galley, Id, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget, WidgetInfo,
+    pos2, vec2, CursorIcon, Galley, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget,
+    WidgetInfo,
 };
-use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_toggle, ease_sine_out_70, font_id, interaction_factors, theme_from_ui,
-    TwoUiFontWeight, TwoUiPalette,
+    animate_spring, animate_toggle, ease_elastic_40, ease_sine_out_70, ease_sine_out_80, font_id,
+    interaction_factors, theme_from_ui, SpringConfig, TwoUiFontWeight, TwoUiPalette,
 };
 
 const CONTROL_BOX_SIZE: f32 = 22.0;
@@ -100,6 +100,9 @@ impl Widget for TwoUiCheckBox<'_> {
         let is_enabled = self.enabled && ui.is_enabled();
         let (rect, mut response, text_galley) =
             layout_control(ui, self.label.as_deref(), is_enabled, p);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if is_enabled && response.clicked() {
             *self.checked = !*self.checked;
@@ -112,13 +115,16 @@ impl Widget for TwoUiCheckBox<'_> {
             } else {
                 (0.0, 0.0)
             };
-            let check_t = animate_toggle(
-                ui,
+            let raw_t = ui.ctx().animate_bool_with_time(
                 response.id.with("twoui_chk"),
                 *self.checked,
-                0.133,
-                ease_sine_out_70,
+                0.22,
             );
+            let check_t = if *self.checked {
+                ease_elastic_40(raw_t)
+            } else {
+                ease_sine_out_70(raw_t)
+            };
 
             let circle_center = pos2(rect.left() + CONTROL_BOX_SIZE * 0.5 + 2.0, rect.center().y);
             if press_t > 0.001 {
@@ -131,23 +137,43 @@ impl Widget for TwoUiCheckBox<'_> {
 
             let r = (CONTROL_BOX_SIZE * 0.5) * (1.0 - 0.08 * press_t);
             let alpha = if is_enabled { 1.0 } else { 0.4 };
+            let clamped_t = check_t.clamp(0.0, 1.0);
 
-            if check_t > 0.01 {
+            if raw_t > 0.01 {
                 ui.painter().circle_filled(
                     circle_center,
-                    r * (0.85 + 0.15 * check_t),
-                    p.primary.gamma_multiply(check_t * alpha),
+                    r * (0.82 + 0.18 * check_t),
+                    p.primary.gamma_multiply(clamped_t * alpha),
                 );
             }
-            if check_t < 0.99 {
-                let ring_color = p.text_muted.gamma_multiply((1.0 - check_t) * alpha);
+            if raw_t < 0.99 {
+                let ring_color = p.text_muted.gamma_multiply((1.0 - raw_t) * alpha);
                 ui.painter()
                     .circle_stroke(circle_center, r, Stroke::new(1.75, ring_color));
             }
-            if check_t > 0.25 {
-                let icon_rect =
-                    Rect::from_center_size(circle_center, Vec2::splat(CONTROL_BOX_SIZE * 0.72));
-                TwoUiIcon::Check.paint(ui, icon_rect, p.on_primary.gamma_multiply(check_t * alpha));
+            let draw_t = ease_sine_out_80(((raw_t - 0.18) / 0.82).clamp(0.0, 1.0));
+            if draw_t > 0.01 {
+                let s = CONTROL_BOX_SIZE;
+                let p0 = circle_center + vec2(-0.27 * s, 0.02 * s);
+                let p1 = circle_center + vec2(-0.07 * s, 0.23 * s);
+                let p2 = circle_center + vec2(0.28 * s, -0.20 * s);
+                let l1 = p0.distance(p1);
+                let l2 = p1.distance(p2);
+                let dist = draw_t * (l1 + l2);
+                let chk_col = p.on_primary.gamma_multiply(alpha * draw_t.min(1.0));
+                let stroke = Stroke::new(2.1, chk_col);
+
+                let u1 = (dist / l1.max(1e-3)).clamp(0.0, 1.0);
+                let end1 = p0.lerp(p1, u1);
+                ui.painter().line_segment([p0, end1], stroke);
+                ui.painter().circle_filled(p0, 1.05, chk_col);
+                ui.painter().circle_filled(end1, 1.05, chk_col);
+                if dist > l1 {
+                    let u2 = ((dist - l1) / l2.max(1e-3)).clamp(0.0, 1.0);
+                    let end2 = p1.lerp(p2, u2);
+                    ui.painter().line_segment([p1, end2], stroke);
+                    ui.painter().circle_filled(end2, 1.05, chk_col);
+                }
             }
 
             paint_control_label(ui, rect, text_galley, is_enabled, p);
@@ -199,20 +225,30 @@ impl TwoUiRadioButton {
     ) {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
-        let sel_t = animate_toggle(ui, anim_id, selected, 0.133, ease_sine_out_70);
+        let ring_t = animate_toggle(ui, anim_id.with("ring"), selected, 0.14, ease_sine_out_80);
+        let dot_t = animate_spring(
+            ui,
+            anim_id.with("dot"),
+            if selected { 1.0 } else { 0.0 },
+            SpringConfig::BOUNCY,
+        );
         let alpha = if enabled { 1.0 } else { 0.4 };
-        let outer_r = 10.0 * (1.0 - 0.08 * press_t);
+        let ring_pulse = 1.0 + 0.08 * (ring_t * (1.0 - ring_t) * 4.0);
+        let outer_r = 10.0 * (1.0 - 0.08 * press_t) * ring_pulse;
 
         let ring_color = p
             .text_muted
-            .lerp_to_gamma(p.primary, sel_t)
+            .lerp_to_gamma(p.primary, ring_t.clamp(0.0, 1.0))
             .gamma_multiply(alpha);
         ui.painter()
             .circle_stroke(center, outer_r, Stroke::new(1.85, ring_color));
 
-        if sel_t > 0.02 {
-            ui.painter()
-                .circle_filled(center, 5.2 * sel_t, p.primary.gamma_multiply(alpha * sel_t));
+        if dot_t > 0.02 {
+            ui.painter().circle_filled(
+                center,
+                (5.2 * dot_t).max(0.0),
+                p.primary.gamma_multiply(alpha * dot_t.clamp(0.0, 1.0)),
+            );
         }
     }
 }
@@ -222,8 +258,11 @@ impl Widget for TwoUiRadioButton {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
         let is_enabled = self.enabled && ui.is_enabled();
-        let (rect, response, text_galley) =
+        let (rect, mut response, text_galley) =
             layout_control(ui, self.label.as_deref(), is_enabled, p);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if ui.is_rect_visible(rect) {
             let (press_t, _) = if is_enabled {

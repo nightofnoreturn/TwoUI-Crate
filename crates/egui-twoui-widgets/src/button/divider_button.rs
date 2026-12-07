@@ -1,8 +1,11 @@
-use egui::{pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{
+    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Id, Rect, Sense, Stroke, Ui,
+    Vec2,
+};
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     concentric_radius, interaction_factors, interactive_fill, paint_floating_capsule,
-    paint_pill_press_ripple, recoil_rect, theme_from_ui, tokens::dimens,
+    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens,
 };
 
 /// Segment descriptor for [`TwoUiDividerButtonLayout`].
@@ -124,11 +127,14 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
             } else {
                 Sense::hover()
             };
-            let resp = ui.interact(
+            let mut resp = ui.interact(
                 slot_rect,
                 Id::unique((self.id_salt, "twoui_div_btn", i)),
                 sense,
             );
+            if item.enabled {
+                resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+            }
             if item.enabled && resp.clicked() {
                 clicked = Some(i);
             }
@@ -159,8 +165,8 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
                 if fill != Color32::TRANSPARENT {
                     ui.painter().rect_filled(pill_rect, inner_r, fill);
                 }
-                if pt > 0.001 {
-                    paint_pill_press_ripple(ui, pill_rect, inner_r, p, pt);
+                if item.enabled {
+                    paint_touch_ripple(ui, pill_rect, inner_r, p, &resp);
                 }
 
                 let fg = if !item.enabled {
@@ -184,13 +190,15 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
                 if let Some(icon) = item.icon {
                     let icon_active = is_sel
                         || (item.enabled && (resp.hovered() || resp.is_pointer_button_down_on()));
-                    icon.for_state(icon_active).paint(
+                    icon.paint_for_state(
                         ui,
+                        resp.id,
                         Rect::from_center_size(
                             pos2(cx0 + icon_w * 0.5, paint_r.center().y),
                             Vec2::splat(icon_w),
                         ),
                         fg,
+                        icon_active,
                     );
                 }
                 ui.painter().galley(

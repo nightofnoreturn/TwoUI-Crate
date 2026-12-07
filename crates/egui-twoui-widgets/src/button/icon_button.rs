@@ -1,7 +1,7 @@
-use egui::{Color32, CornerRadius, Rect, Response, Sense, Ui, Vec2, Widget};
+use egui::{Color32, CornerRadius, CursorIcon, Rect, Response, Sense, Ui, Vec2, Widget};
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, interactive_fill, paint_pill_press_ripple, recoil_rect, theme_from_ui,
+    interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect, theme_from_ui,
     tokens::dimens,
 };
 
@@ -72,6 +72,9 @@ impl Widget for TwoUiIconButton {
         };
 
         let (rect, mut response) = ui.allocate_exact_size(Vec2::splat(self.size), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
                 interaction_factors(ui, &response)
@@ -95,8 +98,8 @@ impl Widget for TwoUiIconButton {
             if bg != Color32::TRANSPARENT {
                 ui.painter().rect_filled(rect, radius, bg);
             }
-            if press_t > 0.001 {
-                paint_pill_press_ripple(ui, rect, radius, p, press_t);
+            if is_enabled {
+                paint_touch_ripple(ui, rect, radius, p, &response);
             }
 
             let fg = self.tint.unwrap_or(p.text_primary);
@@ -104,7 +107,8 @@ impl Widget for TwoUiIconButton {
             let icon_rect = Rect::from_center_size(paint_rect.center(), Vec2::splat(self.icon_size));
             let icon_active = self.selected
                 || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
-            self.icon.for_state(icon_active).paint(ui, icon_rect, fg);
+            self.icon
+                .paint_for_state(ui, response.id, icon_rect, fg, icon_active);
         }
 
         if let Some(tip) = self.tooltip {

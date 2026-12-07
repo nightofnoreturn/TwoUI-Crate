@@ -1,6 +1,9 @@
-//! Vertical spinning-wheel number picker.
+//! Vertical spinning-wheel number picker with inertia, smooth scroll, and keyboard input.
 
-use egui::{pos2, vec2, Align2, CornerRadius, FontFamily, FontId, Id, Rect, Response, Sense, Ui, Widget};
+use egui::{
+    pos2, vec2, Align2, CornerRadius, CursorIcon, Event, FontFamily, FontId, Id, Key, Rect,
+    Response, Sense, Ui, Widget,
+};
 use egui_twoui_tokens::{interaction_factors, theme_from_ui};
 
 /// Vertical wheel number picker (`144dp` height).
@@ -93,6 +96,15 @@ impl<'a> TwoUiNumberPicker<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct WheelState {
+    offset_px: f32,
+    velocity: f32,
+    last_time: f64,
+    typed_digits: i32,
+    typed_at: f64,
+}
+
 impl Widget for TwoUiNumberPicker<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let theme = theme_from_ui(ui);
@@ -100,44 +112,145 @@ impl Widget for TwoUiNumberPicker<'_> {
         let (rect, mut response) =
             ui.allocate_exact_size(vec2(self.width, self.height), Sense::click_and_drag());
 
-        let drag_mem_id = Id::unique(("twoui_num_drag", self.id_salt));
-        let mut accum_dy = ui.ctx().data(|d| d.get_temp::<f32>(drag_mem_id)).unwrap_or(0.0);
+        let now = ui.input(|i| i.time);
+        let wheel_id = Id::unique(("twoui_num_wheel", self.id_salt, ui.id()));
+        let mut wheel = ui.ctx().data(|d| d.get_temp::<WheelState>(wheel_id)).unwrap_or(WheelState {
+            offset_px: 0.0,
+            velocity: 0.0,
+            last_time: now,
+            typed_digits: 0,
+            typed_at: -10.0,
+        });
+        let dt = ((now - wheel.last_time).max(0.0) as f32).min(1.0 / 20.0);
+        wheel.last_time = now;
 
         let row_h = self.height / 3.0;
         let prev_val = *self.value;
 
         if response.dragged() {
-            accum_dy += response.drag_delta().y;
-            let threshold = 22.0;
-            while accum_dy <= -threshold {
-                *self.value = self.step_value(*self.value, 1);
-                accum_dy += threshold;
+            let dy = response.drag_delta().y;
+            wheel.offset_px += dy;
+            if dt > 0.001 {
+                let inst_v = (dy / dt).clamp(-2200.0, 2200.0);
+                wheel.velocity = wheel.velocity * 0.4 + inst_v * 0.6;
             }
-            while accum_dy >= threshold {
-                *self.value = self.step_value(*self.value, -1);
-                accum_dy -= threshold;
-            }
+            response = response.on_hover_cursor(CursorIcon::Grabbing);
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         } else {
-            accum_dy = 0.0;
-        }
-        ui.ctx().data_mut(|d| d.insert_temp(drag_mem_id, accum_dy));
-
-        if response.clicked() {
-            if let Some(pos) = response.interact_pointer_pos() {
-                if pos.y < rect.top() + row_h {
-                    *self.value = self.step_value(*self.value, -1);
-                } else if pos.y > rect.bottom() - row_h {
-                    *self.value = self.step_value(*self.value, 1);
+            response = response.on_hover_cursor(CursorIcon::Grab);
+            if dt > 0.0 {
+                wheel.velocity *= (-9.5 * dt).exp();
+                wheel.offset_px += wheel.velocity * dt;
+                if wheel.velocity.abs() < 45.0 {
+                    wheel.offset_px *= (-18.0 * dt).exp();
                 }
+            }
+            if wheel.offset_px.abs() < 0.3 && wheel.velocity.abs() < 8.0 {
+                wheel.offset_px = 0.0;
+                wheel.velocity = 0.0;
             }
         }
 
         if response.hovered() {
             let wheel_y = ui.input(|i| i.smooth_scroll_delta.y);
-            if wheel_y.abs() > 14.0 {
-                let dir = if wheel_y < 0.0 { 1 } else { -1 };
-                *self.value = self.step_value(*self.value, dir);
+            if wheel_y.abs() > 0.5 {
+                wheel.offset_px += wheel_y * 0.9;
+                wheel.velocity = (wheel_y * 12.0).clamp(-1600.0, 1600.0);
             }
+        }
+
+        if response.clicked() {
+            response.request_focus();
+            if let Some(pos) = response.interact_pointer_pos() {
+                if pos.y < rect.top() + row_h {
+                    *self.value = self.step_value(*self.value, -1);
+                    wheel.offset_px = -row_h * 0.55;
+                    wheel.velocity = 0.0;
+                } else if pos.y > rect.bottom() - row_h {
+                    *self.value = self.step_value(*self.value, 1);
+                    wheel.offset_px = row_h * 0.55;
+                    wheel.velocity = 0.0;
+                }
+            }
+        }
+
+        if response.has_focus() {
+            let mut key_step = 0;
+            ui.input(|i| {
+                if i.key_pressed(Key::ArrowUp) {
+                    key_step -= 1;
+                }
+                if i.key_pressed(Key::ArrowDown) {
+                    key_step += 1;
+                }
+                if i.key_pressed(Key::PageUp) {
+                    key_step -= 5;
+                }
+                if i.key_pressed(Key::PageDown) {
+                    key_step += 5;
+                }
+                if self.labels.is_none() {
+                    for ev in &i.events {
+                        if let Event::Text(txt) = ev {
+                            for ch in txt.chars() {
+                                if let Some(dig) = ch.to_digit(10) {
+                                    let within = (now - wheel.typed_at) < 0.75;
+                                    let combined = if within {
+                                        wheel
+                                            .typed_digits
+                                            .saturating_mul(10)
+                                            .saturating_add(dig as i32)
+                                    } else {
+                                        dig as i32
+                                    };
+                                    wheel.typed_digits = combined;
+                                    wheel.typed_at = now;
+                                    *self.value = if combined >= self.min && combined <= self.max {
+                                        combined
+                                    } else {
+                                        (dig as i32).clamp(self.min, self.max)
+                                    };
+                                    wheel.offset_px = 0.0;
+                                    wheel.velocity = 0.0;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            if key_step != 0 {
+                *self.value = self.step_value(*self.value, key_step);
+                wheel.offset_px = if key_step > 0 { row_h * 0.45 } else { -row_h * 0.45 };
+                wheel.velocity = 0.0;
+            }
+        }
+
+        let half_row = row_h * 0.5;
+        while wheel.offset_px <= -half_row {
+            let next = self.step_value(*self.value, 1);
+            if next == *self.value && !self.wrap_around {
+                wheel.offset_px = wheel.offset_px.max(-half_row * 0.35);
+                wheel.velocity = 0.0;
+                break;
+            }
+            *self.value = next;
+            wheel.offset_px += row_h;
+        }
+        while wheel.offset_px >= half_row {
+            let prev = self.step_value(*self.value, -1);
+            if prev == *self.value && !self.wrap_around {
+                wheel.offset_px = wheel.offset_px.min(half_row * 0.35);
+                wheel.velocity = 0.0;
+                break;
+            }
+            *self.value = prev;
+            wheel.offset_px -= row_h;
+        }
+
+        let still_moving = wheel.offset_px.abs() > 0.3 || wheel.velocity.abs() > 8.0;
+        ui.ctx().data_mut(|d| d.insert_temp(wheel_id, wheel));
+        if still_moving {
+            ui.ctx().request_repaint();
         }
 
         if *self.value != prev_val {
@@ -150,47 +263,41 @@ impl Widget for TwoUiNumberPicker<'_> {
                 rect.center(),
                 vec2((rect.width() - 8.0).max(20.0), row_h - 4.0),
             );
-            let band_fill = p
-                .tone_on_tone
-                .lerp_to_gamma(p.primary.gamma_multiply(0.16), (hover_t * 0.4 + press_t * 0.6).min(1.0));
+            let band_fill = p.tone_on_tone.lerp_to_gamma(
+                p.primary.gamma_multiply(0.16),
+                (hover_t * 0.4 + press_t * 0.6).min(1.0),
+            );
             ui.painter()
                 .rect_filled(center_band, CornerRadius::same(16), band_fill);
 
-            let top_neighbor = if self.wrap_around || *self.value > self.min {
-                Some(self.step_value(*self.value, -1))
-            } else {
-                None
-            };
-            let bot_neighbor = if self.wrap_around || *self.value < self.max {
-                Some(self.step_value(*self.value, 1))
-            } else {
-                None
-            };
-
+            let wheel_clip = rect.intersect(ui.clip_rect());
+            let clipped = ui.painter().with_clip_rect(wheel_clip);
             let neighbor_size = (self.text_size * 0.64).max(14.0);
-            if let Some(v) = top_neighbor {
-                ui.painter().text(
-                    pos2(rect.center().x, rect.top() + row_h * 0.5),
+            for step_offset in -2..=2 {
+                let candidate = if self.wrap_around {
+                    self.step_value(*self.value, step_offset)
+                } else {
+                    let raw = *self.value + step_offset;
+                    if raw < self.min || raw > self.max {
+                        continue;
+                    }
+                    raw
+                };
+                let y = rect.center().y + step_offset as f32 * row_h + wheel.offset_px;
+                let dist_norm = ((y - rect.center().y).abs() / row_h).clamp(0.0, 1.5);
+                let focus_t = (1.0 - dist_norm).clamp(0.0, 1.0);
+                let size = egui::lerp(neighbor_size..=self.text_size, focus_t);
+                let col = p
+                    .text_muted
+                    .gamma_multiply(0.68)
+                    .lerp_to_gamma(p.text_primary, focus_t)
+                    .gamma_multiply((1.35 - dist_norm * 0.65).clamp(0.0, 1.0));
+                clipped.text(
+                    pos2(rect.center().x, y),
                     Align2::CENTER_CENTER,
-                    self.format_val(v),
-                    FontId::new(neighbor_size, FontFamily::Proportional),
-                    p.text_muted.gamma_multiply(0.68),
-                );
-            }
-            ui.painter().text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                self.format_val(*self.value),
-                FontId::new(self.text_size, FontFamily::Proportional),
-                p.text_primary,
-            );
-            if let Some(v) = bot_neighbor {
-                ui.painter().text(
-                    pos2(rect.center().x, rect.bottom() - row_h * 0.5),
-                    Align2::CENTER_CENTER,
-                    self.format_val(v),
-                    FontId::new(neighbor_size, FontFamily::Proportional),
-                    p.text_muted.gamma_multiply(0.68),
+                    self.format_val(candidate),
+                    FontId::new(size, FontFamily::Proportional),
+                    col,
                 );
             }
         }

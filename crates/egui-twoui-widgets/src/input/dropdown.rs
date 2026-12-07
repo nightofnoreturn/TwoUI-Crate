@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Frame, Margin, Popup, Rect, Response,
-    Sense, Stroke, StrokeKind, Ui, Vec2,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame, Key, Margin, Popup,
+    Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, interactive_fill, recoil_rect, show_frosted_frame, theme_from_ui,
-    tokens::dimens, ElevationTier,
+    interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect, show_frosted_frame,
+    theme_from_ui, tokens::dimens, ElevationTier,
 };
 
 /// Pill dropdown selector (`26dp` rounded popup menu with checkmark).
@@ -54,12 +54,15 @@ impl<'a> TwoUiDropdown<'a> {
             let btn_h = 38.0;
 
             let (rect, mut response) = ui.allocate_exact_size(vec2(btn_w, btn_h), Sense::click());
+            let response_cursor = response.on_hover_cursor(CursorIcon::PointingHand);
+            response = response_cursor;
             if ui.is_rect_visible(rect) {
                 let (press_t, hover_t) = interaction_factors(ui, &response);
                 let paint_rect = recoil_rect(rect, press_t, 1.0);
+                let pill_r = CornerRadius::same(18);
                 let bg = interactive_fill(p.surface_container, p, hover_t, press_t);
-                ui.painter()
-                    .rect_filled(paint_rect, CornerRadius::same(18), bg);
+                ui.painter().rect_filled(paint_rect, pill_r, bg);
+                paint_touch_ripple(ui, paint_rect, pill_r, p, &response);
 
                 ui.painter().galley(
                     pos2(
@@ -91,12 +94,30 @@ impl<'a> TwoUiDropdown<'a> {
                         ElevationTier::Md,
                         dark,
                         |ui| {
+                            if count > 0 {
+                                if ui.input(|i| i.key_pressed(Key::ArrowDown)) {
+                                    let next = (*self.selected + 1).min(count - 1);
+                                    if next != *self.selected {
+                                        *self.selected = next;
+                                        selection_changed = true;
+                                    }
+                                } else if ui.input(|i| i.key_pressed(Key::ArrowUp)) {
+                                    let prev = self.selected.saturating_sub(1);
+                                    if prev != *self.selected {
+                                        *self.selected = prev;
+                                        selection_changed = true;
+                                    }
+                                } else if ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
+                                    ui.close();
+                                }
+                            }
                             ui.spacing_mut().item_spacing.y = 2.0;
                             for (i, option) in self.options.iter().enumerate() {
                                 let is_sel = *self.selected == i;
                                 let item_w = ui.available_width().max(self.min_width - 16.0);
                                 let (item_rect, item_resp) =
                                     ui.allocate_exact_size(vec2(item_w, 42.0), Sense::click());
+                                let item_resp = item_resp.on_hover_cursor(CursorIcon::PointingHand);
 
                                 if ui.is_rect_visible(item_rect) {
                                     let (press_t, hover_t) = interaction_factors(ui, &item_resp);
@@ -113,15 +134,18 @@ impl<'a> TwoUiDropdown<'a> {
                                         c
                                     };
 
+                                    let row_r = CornerRadius::same(18);
+                                    let draw_rect = recoil_rect(item_rect, press_t, 0.8);
                                     if fill != Color32::TRANSPARENT {
                                         ui.painter().rect(
-                                            recoil_rect(item_rect, press_t, 0.8),
-                                            CornerRadius::same(18),
+                                            draw_rect,
+                                            row_r,
                                             fill,
                                             Stroke::NONE,
                                             StrokeKind::Inside,
                                         );
                                     }
+                                    paint_touch_ripple(ui, draw_rect, row_r, p, &item_resp);
 
                                     let text_col =
                                         if is_sel { p.primary_high } else { p.text_primary };

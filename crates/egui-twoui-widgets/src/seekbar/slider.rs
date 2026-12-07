@@ -1,16 +1,15 @@
 use std::ops::RangeInclusive;
 
 use egui::{
-    pos2, vec2, Color32, CornerRadius, Pos2, Rect, Response, Sense, Stroke, Ui, Widget, WidgetInfo,
+    pos2, vec2, Area, Color32, CornerRadius, CursorIcon, Order, Pos2, Rect, Response, Sense,
+    Stroke, Ui, Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_toggle, cubic_bezier, ease_fast_out_slow_in, ease_sine_in_out_80, theme_from_ui,
+    animate_toggle, ease_fast_out_slow_in, ease_sine_in_out_80, ease_sine_in_out_90,
+    ease_sine_out_80, font_id, theme_from_ui,
     tokens::{colors, gray},
+    TwoUiFontWeight,
 };
-
-fn ease_sine_in_out_90(t: f32) -> f32 {
-    cubic_bezier(0.33, 0.0, 0.1, 1.0, t)
-}
 
 /// SeekBar track & thumb visual mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -36,6 +35,7 @@ pub struct TwoUiSeekBar<'a> {
     vertical_length: f32,
     enabled: bool,
     label: Option<String>,
+    show_value_bubble: bool,
 }
 
 impl<'a> TwoUiSeekBar<'a> {
@@ -51,6 +51,7 @@ impl<'a> TwoUiSeekBar<'a> {
             vertical_length: 170.0,
             enabled: true,
             label: None,
+            show_value_bubble: true,
         }
     }
 
@@ -96,6 +97,12 @@ impl<'a> TwoUiSeekBar<'a> {
 
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// Shows a floating value bubble next to the thumb while pressed or dragged.
+    pub fn show_value_bubble(mut self, enabled: bool) -> Self {
+        self.show_value_bubble = enabled;
         self
     }
 
@@ -490,10 +497,57 @@ impl Widget for TwoUiSeekBar<'_> {
                     }
                 }
             }
+
+            let step_norm = match self.mode {
+                SeekBarMode::Level { steps } if steps > 0 => 1.0 / steps as f32,
+                _ => 0.02,
+            };
+            if response.hovered() {
+                let wheel_y = ui.input(|i| i.smooth_scroll_delta.y);
+                if wheel_y.abs() > 1.0 {
+                    let prev = *self.value;
+                    let steps_delta = if self.seamless {
+                        (wheel_y / 30.0) * step_norm
+                    } else {
+                        wheel_y.signum() * step_norm
+                    };
+                    self.set_from_normalized(self.normalized() + steps_delta);
+                    if (*self.value - prev).abs() > f32::EPSILON {
+                        response.mark_changed();
+                    }
+                }
+            }
+            if response.has_focus() {
+                let mut dir = 0.0_f32;
+                if ui.input(|i| i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::ArrowUp)) {
+                    dir += 1.0;
+                }
+                if ui.input(|i| i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::ArrowDown)) {
+                    dir -= 1.0;
+                }
+                if dir != 0.0 {
+                    let prev = *self.value;
+                    self.set_from_normalized(self.normalized() + dir * step_norm);
+                    if (*self.value - prev).abs() > f32::EPSILON {
+                        response.mark_changed();
+                    }
+                }
+            }
+        }
+
+        let pressed = is_enabled && (response.is_pointer_button_down_on() || response.dragged());
+        if is_enabled {
+            response = response.on_hover_cursor(if pressed {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::Grab
+            });
+            if response.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            }
         }
 
         if ui.is_rect_visible(rect) {
-            let pressed = is_enabled && (response.is_pointer_button_down_on() || response.dragged());
             let should_expand = pressed
                 && match self.mode {
                     SeekBarMode::Standard => !self.vertical,
@@ -535,6 +589,92 @@ impl Widget for TwoUiSeekBar<'_> {
                 self.paint_vertical(ui, rect, expand_t, thumb_vis, vert_std_press_t, alpha);
             } else {
                 self.paint_horizontal(ui, rect, expand_t, thumb_vis, alpha);
+            }
+
+            if self.show_value_bubble {
+                let bubble_t = animate_toggle(
+                    ui,
+                    response.id.with("sb_bubble"),
+                    pressed,
+                    0.14,
+                    ease_sine_out_80,
+                );
+                if bubble_t > 0.01 {
+                    let norm = self.normalized();
+                    let thumb_pos = if self.vertical {
+                        let pad = match self.mode {
+                            SeekBarMode::Standard | SeekBarMode::Expand => 10.0,
+                            SeekBarMode::Level { .. } => 11.0,
+                        };
+                        let top = rect.top() + pad;
+                        let bottom = rect.bottom() - pad;
+                        let ty = match self.mode {
+                            SeekBarMode::Standard | SeekBarMode::Expand => egui::lerp(bottom..=top, norm),
+                            SeekBarMode::Level { .. } => egui::lerp((bottom - 7.0)..=(top + 7.0), norm),
+                        };
+                        pos2(rect.center().x, ty)
+                    } else {
+                        let (l, r) = match self.mode {
+                            SeekBarMode::Standard => (rect.left() + 10.0, rect.right() - 10.0),
+                            SeekBarMode::Expand | SeekBarMode::Level { .. } => {
+                                (rect.left() + 18.0, rect.right() - 18.0)
+                            }
+                        };
+                        pos2(egui::lerp(l..=r, norm), rect.center().y)
+                    };
+                    let val = *self.value;
+                    let text = if (val - val.round()).abs() < 0.05 {
+                        format!("{:.0}", val.round())
+                    } else {
+                        format!("{val:.1}")
+                    };
+                    let theme = theme_from_ui(ui);
+                    let bg = if theme.mode.is_dark() {
+                        Color32::from_rgba_unmultiplied(0x3A, 0x3A, 0x3D, 0xEB)
+                    } else {
+                        Color32::from_rgba_unmultiplied(0x25, 0x25, 0x28, 0xEB)
+                    }
+                    .gamma_multiply(bubble_t);
+                    let fg = gray::GRAY_01.gamma_multiply(bubble_t);
+                    let galley = ui.painter().layout_no_wrap(
+                        text,
+                        font_id(ui, 12.5, TwoUiFontWeight::SemiBold),
+                        fg,
+                    );
+                    let pill_size = vec2((galley.size().x + 18.0).max(32.0), 26.0);
+                    let screen = ui.ctx().content_rect();
+                    let raw_pos = if self.vertical {
+                        pos2(
+                            thumb_pos.x + 16.0,
+                            thumb_pos.y - pill_size.y * 0.5,
+                        )
+                    } else {
+                        pos2(
+                            thumb_pos.x - pill_size.x * 0.5,
+                            thumb_pos.y - 40.0 - (1.0 - bubble_t) * 4.0,
+                        )
+                    };
+                    let clamped_pos = pos2(
+                        raw_pos.x.clamp(screen.left() + 8.0, (screen.right() - pill_size.x - 8.0).max(screen.left() + 8.0)),
+                        raw_pos.y.clamp(screen.top() + 8.0, (screen.bottom() - pill_size.y - 8.0).max(screen.top() + 8.0)),
+                    );
+                    Area::new(response.id.with("sb_bubble_area"))
+                        .order(Order::Tooltip)
+                        .interactable(false)
+                        .fixed_pos(clamped_pos)
+                        .show(ui.ctx(), |ui| {
+                            let (br, _) = ui.allocate_exact_size(pill_size, Sense::hover());
+                            ui.painter().rect_filled(br, CornerRadius::same(13), bg);
+                            ui.painter().galley(
+                                pos2(
+                                    br.center().x - galley.size().x * 0.5,
+                                    br.center().y - galley.size().y * 0.5,
+                                ),
+                                galley,
+                                fg,
+                            );
+                        });
+                }
             }
         }
 

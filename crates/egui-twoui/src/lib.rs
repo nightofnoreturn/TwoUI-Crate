@@ -94,8 +94,8 @@ pub mod prelude {
         TwoUiNumberPicker, TwoUiPreferenceCaption, TwoUiProgressBar, TwoUiRadioButton,
         TwoUiSearchBar, TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro, TwoUiSleepTimePicker,
         TwoUiSnackBarState, TwoUiSpinner, TwoUiSwitch, TwoUiSwitchBar, TwoUiTimePicker, RadioItem,
-        RelativeLinksCard, SectionHeader, SeekBarMode, SpinnerSize, SubTabBar, SuggestionCard,
-        SwitchItem, TipsCard,
+        RelativeLinksCard, SectionHeader, SeekBarMode, SpinnerSize, SubTabBar, SubTabStyle,
+        SuggestionCard, SwitchItem, TipsCard,
     };
     #[cfg(all(feature = "widgets", feature = "qrcode"))]
     pub use crate::widgets::TwoUiQrCode;

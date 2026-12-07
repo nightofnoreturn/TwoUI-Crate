@@ -1,13 +1,16 @@
-use egui::{pos2, vec2, CornerRadius, Frame, Id, Margin, Popup, Rect, Response, Sense, Stroke, Ui};
+use egui::{
+    pos2, vec2, CornerRadius, CursorIcon, Frame, Id, Margin, Popup, Rect, Response, Sense, Stroke,
+    Ui,
+};
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_toggle, concentric_radius, ease_fast_out_slow_in, font_id, interaction_factors,
-    paint_floating_capsule, paint_pill_press_ripple, paint_state_overlay, recoil_rect,
+    paint_floating_capsule, paint_state_overlay, paint_touch_ripple, recoil_rect,
     show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
     TwoUiPalette,
 };
 
-use super::{floating_capsule_colors, paint_nav_slot_contents};
+use super::{floating_capsule_colors, paint_nav_slot_contents, paint_sliding_indicator};
 use crate::controls::paint_badge;
 
 /// Destination entry shared by [`super::MainTabBar`] and [`BottomNavBar`].
@@ -171,16 +174,26 @@ impl<'a> BottomNavBar<'a> {
         let item_w = inner.width() / slot_count as f32;
         let (sel_pill_fill, active_fg, idle_fg) = floating_capsule_colors(p, dark);
 
+        if ui.is_rect_visible(rect) {
+            let selected_slot_r = Rect::from_min_size(
+                pos2(inner.left() + (*self.selected) as f32 * item_w, inner.top()),
+                vec2(item_w, inner.height()),
+            );
+            paint_sliding_indicator(ui, self.id_salt, selected_slot_r, inner_r, sel_pill_fill);
+        }
+
         for (i, item) in self.items.iter().enumerate() {
             let slot_r = Rect::from_min_size(
                 pos2(inner.left() + i as f32 * item_w, inner.top()),
                 vec2(item_w, inner.height()),
             );
-            let r = ui.interact(
-                slot_r,
-                Id::unique((self.id_salt, "twoui_bnav", i)),
-                Sense::click(),
-            );
+            let r = ui
+                .interact(
+                    slot_r,
+                    Id::unique((self.id_salt, "twoui_bnav", i)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand);
             let r = if is_icon_only {
                 r.on_hover_text(item.label)
             } else {
@@ -197,32 +210,19 @@ impl<'a> BottomNavBar<'a> {
                     ui,
                     Id::unique((self.id_salt, "twoui_bnav_sel", i)),
                     is_sel,
-                    0.22,
+                    0.20,
                     ease_fast_out_slow_in,
                 );
-                if sel_t > 0.001 {
-                    let ind_rect = Rect::from_center_size(
-                        slot_r.center(),
-                        vec2(slot_r.width() * (0.86 + 0.14 * sel_t), slot_r.height()),
-                    );
-                    ui.painter().rect_filled(
-                        ind_rect,
-                        inner_r,
-                        sel_pill_fill.gamma_multiply(sel_t),
-                    );
-                }
                 let (pt, ht) = interaction_factors(ui, &r);
                 let pr = recoil_rect(slot_r, pt, 0.6);
-                let ripple_t = pt * (1.0 - sel_t * 0.45);
-                if ripple_t > 0.001 {
-                    paint_pill_press_ripple(ui, slot_r, inner_r, p, ripple_t);
-                }
+                paint_touch_ripple(ui, slot_r, inner_r, p, &r);
 
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, ht * 0.45 * (1.0 - sel_t))
                     .lerp_to_gamma(active_fg, sel_t);
                 paint_nav_slot_contents(
                     ui,
+                    r.id,
                     pr,
                     item.icon,
                     if is_icon_only { None } else { Some(item.label) },
@@ -240,11 +240,13 @@ impl<'a> BottomNavBar<'a> {
                 pos2(inner.left() + count as f32 * item_w, inner.top()),
                 vec2(item_w, inner.height()),
             );
-            let more_resp = ui.interact(
-                more_rect,
-                Id::unique((self.id_salt, "twoui_bnav_more")),
-                Sense::click(),
-            );
+            let more_resp = ui
+                .interact(
+                    more_rect,
+                    Id::unique((self.id_salt, "twoui_bnav_more")),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand);
             let open_id = Id::unique((self.id_salt, "twoui_bnav_more_open"));
             let popup_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
             ui.ctx().data_mut(|d| d.insert_temp(open_id, false));
@@ -252,9 +254,7 @@ impl<'a> BottomNavBar<'a> {
             if ui.is_rect_visible(more_rect) {
                 let (pt, ht) = interaction_factors(ui, &more_resp);
                 let pr = recoil_rect(more_rect, pt, 0.6);
-                if pt > 0.001 {
-                    paint_pill_press_ripple(ui, more_rect, inner_r, p, pt);
-                }
+                paint_touch_ripple(ui, more_rect, inner_r, p, &more_resp);
                 let fg = if popup_open {
                     active_fg
                 } else {
@@ -262,6 +262,7 @@ impl<'a> BottomNavBar<'a> {
                 };
                 paint_nav_slot_contents(
                     ui,
+                    more_resp.id,
                     pr,
                     Some(TwoUiIcon::MoreVert),
                     if is_icon_only { None } else { Some("More") },

@@ -1,10 +1,9 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, Id, Rect, Response, Role, Sense, Ui, Vec2, Widget,
-    WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, Id, Rect, Response, Role, Sense, Ui, Vec2,
+    Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_toggle, ease_release, font_id, interaction_factors, theme_from_ui,
-    TwoUiFontWeight,
+    animate_spring, font_id, interaction_factors, theme_from_ui, SpringConfig, TwoUiFontWeight,
 };
 
 /// Animated pill toggle switch.
@@ -47,7 +46,13 @@ impl<'a> TwoUiSwitch<'a> {
     ) {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
-        let t = animate_toggle(ui, anim_id, checked, 0.30, ease_release);
+        let t = animate_spring(
+            ui,
+            anim_id.with("sw_spring"),
+            if checked { 1.0 } else { 0.0 },
+            SpringConfig::STIFF,
+        );
+        let t_col = t.clamp(0.0, 1.0);
 
         let track_off = if enabled {
             p.switch_track_off
@@ -61,17 +66,17 @@ impl<'a> TwoUiSwitch<'a> {
         } else {
             p.primary.gamma_multiply(0.4)
         };
-        let track_color = track_off.lerp_to_gamma(track_on, t);
+        let track_color = track_off.lerp_to_gamma(track_on, t_col);
 
         let track_radius = CornerRadius::same((rect.height() * 0.5).round() as u8);
         ui.painter().rect_filled(rect, track_radius, track_color);
 
-        // 16dp thumb inset 2dp inside 32x20dp track with press recoil & scale pulse.
-        let half_h = rect.height() * 0.5;
-        let thumb_center = pos2(
-            egui::lerp((rect.left() + half_h)..=(rect.right() - half_h), t),
-            rect.center().y,
-        );
+        // 16dp thumb inset 2dp inside 32x20dp track with press pill-stretch & spring travel.
+        let half_h = (rect.height() * 0.5 - 2.0).max(2.0) * (1.0 - 0.06 * press_t);
+        let half_w = half_h * (1.0 + 0.28 * press_t);
+        let min_cx = (rect.left() + 2.0 + half_w).min(rect.center().x);
+        let max_cx = (rect.right() - 2.0 - half_w).max(rect.center().x);
+        let thumb_center = pos2(egui::lerp(min_cx..=max_cx, t), rect.center().y);
 
         if enabled && press_t > 0.001 {
             ui.painter().circle_filled(
@@ -81,8 +86,6 @@ impl<'a> TwoUiSwitch<'a> {
             );
         }
 
-        let thumb_scale = 1.0 - 0.14 * press_t;
-        let inner_radius = (half_h - 2.0).max(2.0) * thumb_scale;
         let thumb_fill = if enabled {
             p.switch_thumb
         } else if theme.mode.is_dark() {
@@ -91,8 +94,9 @@ impl<'a> TwoUiSwitch<'a> {
             p.switch_thumb
         };
 
+        let thumb_rect = Rect::from_center_size(thumb_center, vec2(half_w * 2.0, half_h * 2.0));
         ui.painter()
-            .circle_filled(thumb_center, inner_radius, thumb_fill);
+            .rect_filled(thumb_rect, CornerRadius::same(half_h.round() as u8), thumb_fill);
     }
 }
 
@@ -116,6 +120,9 @@ impl Widget for TwoUiSwitch<'_> {
             let total_w = ui.available_width().max(min_w);
             let total_h = Self::DEFAULT_SIZE.y.max(galley.size().y).max(34.0);
             let (rect, mut response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
+            if is_enabled {
+                response = response.on_hover_cursor(CursorIcon::PointingHand);
+            }
 
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
@@ -160,6 +167,9 @@ impl Widget for TwoUiSwitch<'_> {
             response
         } else {
             let (rect, mut response) = ui.allocate_exact_size(Self::DEFAULT_SIZE, sense);
+            if is_enabled {
+                response = response.on_hover_cursor(CursorIcon::PointingHand);
+            }
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
                 response.mark_changed();

@@ -1,15 +1,17 @@
 use egui::{
-    pos2, vec2, Align, CornerRadius, Frame, Id, Layout, Margin, Popup, Rect, Response, Role,
-    Sense, Ui, Vec2, WidgetInfo,
+    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Popup, Rect, Response,
+    Role, Sense, Ui, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_toggle, concentric_radius, ease_release, font_id, interaction_factors,
-    paint_floating_capsule, paint_pill_press_ripple, paint_state_overlay, recoil_rect,
+    paint_floating_capsule, paint_state_overlay, paint_touch_ripple, recoil_rect,
     show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
 };
 
-use super::{floating_capsule_colors, paint_nav_slot_contents, BottomNavItem};
+use super::{
+    floating_capsule_colors, paint_nav_slot_contents, paint_sliding_indicator, BottomNavItem,
+};
 
 /// Centered floating tab capsule (`430dp` max-width, optional icon+text or text-only tabs,
 /// and automatic `"More"` 4-column grid popup when >4 items).
@@ -103,17 +105,32 @@ impl<'a> MainTabBar<'a> {
         let slot_w = inner.width() / slot_count as f32;
         let (sel_pill_fill, active_fg, idle_fg) = floating_capsule_colors(p, dark);
 
+        if ui.is_rect_visible(rect) {
+            let active_slot = if has_overflow && *self.selected >= visible_count {
+                visible_count
+            } else {
+                (*self.selected).min(visible_count.saturating_sub(1))
+            };
+            let target_slot_r = Rect::from_min_size(
+                pos2(inner.left() + active_slot as f32 * slot_w, inner.top()),
+                vec2(slot_w, inner.height()),
+            );
+            paint_sliding_indicator(ui, self.id_salt, target_slot_r, inner_r, sel_pill_fill);
+        }
+
         for i in 0..visible_count.min(self.items.len()) {
             let item = &self.items[i];
             let slot_rect = Rect::from_min_size(
                 pos2(inner.left() + i as f32 * slot_w, inner.top()),
                 vec2(slot_w, inner.height()),
             );
-            let r = ui.interact(
-                slot_rect,
-                Id::unique((self.id_salt, "twoui_mtab", i)),
-                Sense::click(),
-            );
+            let r = ui
+                .interact(
+                    slot_rect,
+                    Id::unique((self.id_salt, "twoui_mtab", i)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand);
             let is_sel = *self.selected == i;
             r.widget_info(|| WidgetInfo::selected(Role::Tab, true, is_sel, item.label));
 
@@ -131,21 +148,15 @@ impl<'a> MainTabBar<'a> {
                     0.15,
                     ease_release,
                 );
-                if sel_t > 0.001 {
-                    ui.painter()
-                        .rect_filled(slot_rect, inner_r, sel_pill_fill.gamma_multiply(sel_t));
-                }
                 let paint_r = recoil_rect(slot_rect, press_t, 0.6);
-                let ripple_t = press_t * (1.0 - sel_t * 0.45);
-                if ripple_t > 0.001 {
-                    paint_pill_press_ripple(ui, slot_rect, inner_r, p, ripple_t);
-                }
+                paint_touch_ripple(ui, slot_rect, inner_r, p, &r);
 
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, hover_t * 0.45 * (1.0 - sel_t))
                     .lerp_to_gamma(active_fg, sel_t);
                 paint_nav_slot_contents(
                     ui,
+                    r.id,
                     paint_r,
                     item.icon,
                     Some(item.label),
@@ -162,11 +173,13 @@ impl<'a> MainTabBar<'a> {
                 pos2(inner.left() + visible_count as f32 * slot_w, inner.top()),
                 vec2(slot_w, inner.height()),
             );
-            let more_resp = ui.interact(
-                more_rect,
-                Id::unique((self.id_salt, "twoui_mtab_more")),
-                Sense::click(),
-            );
+            let more_resp = ui
+                .interact(
+                    more_rect,
+                    Id::unique((self.id_salt, "twoui_mtab_more")),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand);
             let open_id = Id::unique((self.id_salt, "twoui_mtab_more_open"));
             let popup_open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
             ui.ctx().data_mut(|d| d.insert_temp(open_id, false));
@@ -181,20 +194,14 @@ impl<'a> MainTabBar<'a> {
                     0.15,
                     ease_release,
                 );
-                if sel_t > 0.001 {
-                    ui.painter()
-                        .rect_filled(more_rect, inner_r, sel_pill_fill.gamma_multiply(sel_t));
-                }
                 let paint_r = recoil_rect(more_rect, press_t, 0.6);
-                let ripple_t = press_t * (1.0 - sel_t * 0.45);
-                if ripple_t > 0.001 {
-                    paint_pill_press_ripple(ui, more_rect, inner_r, p, ripple_t);
-                }
+                paint_touch_ripple(ui, more_rect, inner_r, p, &more_resp);
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, hover_t * 0.45 * (1.0 - sel_t))
                     .lerp_to_gamma(active_fg, if popup_open { 1.0 } else { sel_t });
                 paint_nav_slot_contents(
                     ui,
+                    more_resp.id,
                     paint_r,
                     Some(TwoUiIcon::Menu),
                     Some("More"),
@@ -241,6 +248,8 @@ impl<'a> MainTabBar<'a> {
                                                 vec2(cell_w, cell_h),
                                                 Sense::click(),
                                             );
+                                            let cell_resp =
+                                                cell_resp.on_hover_cursor(CursorIcon::PointingHand);
                                             if ui.is_rect_visible(cell_r) {
                                                 let is_sel = *self.selected == actual_idx;
                                                 let (pt, ht) = interaction_factors(ui, &cell_resp);
@@ -258,7 +267,14 @@ impl<'a> MainTabBar<'a> {
                                                     CornerRadius::same(16),
                                                     p,
                                                     ht,
-                                                    pt,
+                                                    0.0,
+                                                );
+                                                paint_touch_ripple(
+                                                    ui,
+                                                    pr,
+                                                    CornerRadius::same(16),
+                                                    p,
+                                                    &cell_resp,
                                                 );
 
                                                 let fg = if is_sel {
@@ -270,13 +286,15 @@ impl<'a> MainTabBar<'a> {
                                                     let icon_active = is_sel
                                                         || cell_resp.hovered()
                                                         || cell_resp.is_pointer_button_down_on();
-                                                    icon.for_state(icon_active).paint(
+                                                    icon.paint_for_state(
                                                         ui,
+                                                        cell_resp.id,
                                                         Rect::from_center_size(
                                                             pos2(pr.center().x, pr.top() + 21.0),
                                                             Vec2::splat(22.0),
                                                         ),
                                                         fg,
+                                                        icon_active,
                                                     );
                                                 }
                                                 let g = ui.painter().layout_no_wrap(

@@ -6,9 +6,9 @@ use egui::{
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_toggle_ctx, colors, dimens, ease_sine_out_80, font_id_for, gray,
-    interaction_factors, interactive_fill, recoil_rect, show_frosted_frame, theme_from_ctx,
-    ElevationTier, TwoUiFontWeight,
+    animate_presence_ctx, colors, dimens, font_id_for, gray, interaction_factors,
+    interactive_fill, recoil_rect, show_frosted_frame, theme_from_ctx, ElevationTier,
+    TwoUiFontWeight,
 };
 
 use super::DialogAction;
@@ -52,16 +52,15 @@ impl<'a> TwoUiSuggestiveDialog<'a> {
 
     /// Shows the suggestive dialog while `*open` is `true`. Returns the clicked action index, if any.
     pub fn show(self, ctx: &Context, open: &mut bool) -> Option<usize> {
-        let slide_id = Id::unique((self.id_salt, "twoui_sdlg_y"));
-        let alpha_id = Id::unique((self.id_salt, "twoui_sdlg_a"));
-        if !*open {
-            ctx.animate_bool_with_time(slide_id, false, 0.0);
-            ctx.animate_bool_with_time(alpha_id, false, 0.0);
+        let pres_id = Id::unique((self.id_salt, "twoui_sdlg_pres"));
+        let presence = animate_presence_ctx(ctx, pres_id, *open, 0.22, 0.16);
+        if !presence.visible {
             return None;
         }
 
-        let slide_t = animate_toggle_ctx(ctx, slide_id, true, 0.30, ease_sine_out_80);
-        let alpha_t = animate_toggle_ctx(ctx, alpha_id, true, 0.15, ease_sine_out_80);
+        let is_open = *open;
+        let slide_t = presence.slide_t();
+        let alpha_t = presence.alpha_t();
         let mut clicked = None;
         let theme = theme_from_ctx(ctx);
         let p = &theme.palette;
@@ -89,6 +88,9 @@ impl<'a> TwoUiSuggestiveDialog<'a> {
                     true,
                     |ui| {
                         ui.multiply_opacity(alpha_t);
+                        if !is_open {
+                            ui.disable();
+                        }
                         ui.set_width(self.width);
                         ui.spacing_mut().item_spacing.y = 12.0;
 
@@ -167,17 +169,14 @@ impl<'a> TwoUiSuggestiveDialog<'a> {
                 );
             });
 
-        if modal_resp.backdrop_response.clicked() || ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        if is_open
+            && (modal_resp.backdrop_response.clicked()
+                || ctx.input(|i| i.key_pressed(egui::Key::Escape)))
         {
             *open = false;
         }
         if clicked.is_some() {
             *open = false;
-        }
-
-        if !*open {
-            ctx.animate_bool_with_time(slide_id, false, 0.0);
-            ctx.animate_bool_with_time(alpha_id, false, 0.0);
         }
 
         clicked

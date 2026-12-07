@@ -1,6 +1,6 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget,
-    WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, Ui, Vec2,
+    Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
@@ -177,12 +177,16 @@ impl<'a> SwitchItem<'a> {
         } else {
             Sense::hover()
         };
-        let body_resp = ui.interact(body_hit_rect, row_resp.id.with("body"), sense);
-        let switch_resp = if self.separate_switch {
+        let mut body_resp = ui.interact(body_hit_rect, row_resp.id.with("body"), sense);
+        let mut switch_resp = if self.separate_switch {
             ui.interact(switch_hit_rect, row_resp.id.with("sw_hit"), sense)
         } else {
             body_resp.clone()
         };
+        if is_enabled {
+            body_resp = body_resp.on_hover_cursor(CursorIcon::PointingHand);
+            switch_resp = switch_resp.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         let mut toggled = false;
         let mut body_clicked = false;
@@ -244,13 +248,15 @@ impl<'a> SwitchItem<'a> {
                             || body_resp.is_pointer_button_down_on()
                             || switch_resp.hovered()
                             || switch_resp.is_pointer_button_down_on()));
-                icon.for_state(icon_active).paint(
+                icon.paint_for_state(
                     ui,
+                    row_resp.id,
                     Rect::from_center_size(
                         pos2(cursor_x + 14.0, paint_rect.center().y),
                         Vec2::splat(22.0),
                     ),
                     tint,
+                    icon_active,
                 );
                 cursor_x += icon_slot;
             }
@@ -395,7 +401,10 @@ impl Widget for RadioItem {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {

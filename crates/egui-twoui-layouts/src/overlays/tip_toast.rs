@@ -5,7 +5,7 @@ use egui::{
     Pos2, RichText, Sense, Shape, Ui,
 };
 use egui_twoui_tokens::{
-    animate_toggle_ctx, colors, ease_sine_out_80, elevation_shadow, font_id, font_id_for,
+    animate_presence_ctx, colors, ease_sine_out_80, elevation_shadow, font_id, font_id_for,
     show_frosted_frame, theme_from_ui, ElevationTier, TwoUiFontWeight,
 };
 
@@ -32,30 +32,33 @@ impl<'a> TwoUiTipPopup<'a> {
 
     /// Shows the balloon above `anchor_pos` while `*open` is true. Returns `true` if action clicked.
     pub fn show(self, ctx: &Context, anchor_pos: Pos2, open: &mut bool) -> bool {
-        let anim_id = Id::unique((self.id_salt, "twoui_tip_a"));
-        if !*open {
-            ctx.animate_bool_with_time(anim_id, false, 0.0);
+        let pres_id = Id::unique((self.id_salt, "twoui_tip_pres"));
+        let presence = animate_presence_ctx(ctx, pres_id, *open, 0.16, 0.14);
+        if !presence.visible {
             return false;
         }
 
-        let tip_t = animate_toggle_ctx(ctx, anim_id, true, 0.15, ease_sine_out_80);
+        let is_open = *open;
+        let tip_t = presence.slide_t();
+        let alpha_t = presence.alpha_t();
         let mut action_clicked = false;
         let balloon_pos = pos2(
             (anchor_pos.x - 130.0).max(16.0),
             (anchor_pos.y - 78.0 + (1.0 - tip_t) * 6.0).max(16.0),
         );
-        let tip_bg = colors::TIP_POPUP_BG.gamma_multiply(tip_t);
+        let tip_bg = colors::TIP_POPUP_BG.gamma_multiply(alpha_t);
 
         Area::new(Id::unique(self.id_salt))
             .fixed_pos(balloon_pos)
             .order(Order::Foreground)
+            .interactable(is_open)
             .show(ctx, |ui| {
-                ui.multiply_opacity(tip_t);
+                ui.multiply_opacity(alpha_t);
                 let mut frame = Frame::NONE
                     .fill(tip_bg)
                     .corner_radius(CornerRadius::same(22))
                     .inner_margin(Margin::symmetric(18, 12));
-                if tip_t > 0.3 {
+                if alpha_t > 0.3 {
                     frame = frame.shadow(elevation_shadow(ElevationTier::Md, true));
                 }
                 let resp = frame.show(ui, |ui| {
@@ -105,11 +108,8 @@ impl<'a> TwoUiTipPopup<'a> {
                     .add(Shape::convex_polygon(tail, tip_bg, PathStroke::NONE));
             });
 
-        if action_clicked || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if is_open && (action_clicked || ctx.input(|i| i.key_pressed(egui::Key::Escape))) {
             *open = false;
-        }
-        if !*open {
-            ctx.animate_bool_with_time(anim_id, false, 0.0);
         }
         action_clicked
     }

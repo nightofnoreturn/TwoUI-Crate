@@ -1,13 +1,13 @@
 //! Compact floating vertical capsule pill mode for [`super::TwoUiDrawer`].
 
 use egui::{
-    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Area, Color32, CornerRadius, Id, Layout,
+    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Area, CornerRadius, CursorIcon, Id, Layout,
     Order, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    dimens, interaction_factors, paint_frosted_surface, paint_pill_press_ripple, ElevationTier,
-    TwoUiTheme,
+    dimens, interaction_factors, paint_frosted_surface_elevated, paint_touch_ripple,
+    ElevationTier, TwoUiTheme,
 };
 
 use super::{paint_drawer_dots, DrawerEntry};
@@ -132,14 +132,14 @@ pub(crate) fn paint_compact_pill(
                 } else {
                     ElevationTier::Zero
                 };
-                paint_frosted_surface(
+                paint_frosted_surface_elevated(
                     ui,
                     pill_rect,
                     CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS),
-                    p.floating_projection.gamma_multiply(pill_vis),
-                    Color32::TRANSPARENT,
+                    p.floating_projection,
                     tier,
                     dark,
+                    pill_vis,
                 );
             }
 
@@ -226,7 +226,9 @@ fn render_compact_slots(
                 let is_sel = !*is_header_action && *selected_id == *id;
                 let (slot_rect, resp) =
                     ui.allocate_exact_size(Vec2::splat(slot_size), Sense::click());
-                let resp = resp.on_hover_text(*label);
+                let resp = resp
+                    .on_hover_cursor(CursorIcon::PointingHand)
+                    .on_hover_text(*label);
 
                 if compact_t > 0.25 && resp.clicked() {
                     if *is_header_action {
@@ -238,7 +240,7 @@ fn render_compact_slots(
                 }
 
                 if ui.is_rect_visible(slot_rect) {
-                    let (press_t, hover_t) = interaction_factors(ui, &resp);
+                    let (_press_t, hover_t) = interaction_factors(ui, &resp);
 
                     if is_sel {
                         ui.painter().rect_filled(
@@ -254,7 +256,7 @@ fn render_compact_slots(
                             p.hover_overlay.gamma_multiply(hover_t * compact_t),
                         );
                     }
-                    paint_pill_press_ripple(ui, slot_rect, slot_radius, p, press_t * compact_t);
+                    paint_touch_ripple(ui, slot_rect, slot_radius, p, &resp);
 
                     let icon_col = (if is_sel {
                         p.primary_high
@@ -265,7 +267,7 @@ fn render_compact_slots(
                     let icon_rect = Rect::from_center_size(slot_rect.center(), Vec2::splat(20.0));
                     let icon_active =
                         is_sel || resp.hovered() || resp.is_pointer_button_down_on();
-                    icon.for_state(icon_active).paint(ui, icon_rect, icon_col);
+                    icon.paint_for_state(ui, resp.id, icon_rect, icon_col, icon_active);
 
                     if *has_badge {
                         ui.painter().circle_filled(

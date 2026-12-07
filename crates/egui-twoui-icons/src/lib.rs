@@ -78,6 +78,21 @@ impl TwoUiIcon {
         ui.painter().image(texture.id(), square, uv, tint);
     }
 
+    /// Paints the outline or filled variant matching `active` with a smooth mid-transition pop.
+    pub fn paint_for_state(&self, ui: &Ui, id: Id, rect: Rect, color: Color32, active: bool) {
+        let icon = self.for_state(active);
+        let scale = if self.has_state_variants() {
+            let t = ui
+                .ctx()
+                .animate_bool_with_time(id.with("twoui_ic_st"), active, 0.18);
+            1.0 + 0.09 * (t * (1.0 - t) * 4.0)
+        } else {
+            1.0
+        };
+        let scaled = Rect::from_center_size(rect.center(), rect.size() * scale);
+        icon.paint(ui, scaled, color);
+    }
+
     /// Allocates a `size x size` square and paints the icon centered inside it.
     pub fn show(&self, ui: &mut Ui, size: f32, color: Color32) -> Pos2 {
         let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());

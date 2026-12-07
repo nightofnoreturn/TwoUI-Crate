@@ -53,98 +53,102 @@ impl<'a> TwoUiTimePicker<'a> {
             num_w + spacing + colon_w + spacing + num_w + spacing + ampm_w
         };
 
-        centered_column(ui, content_w, |ui| {
-            ui.allocate_ui_with_layout(
-                vec2(content_w, wheel_h),
-                Layout::left_to_right(Align::Center),
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = spacing;
-                    if self.is_24_hour {
-                        let mut h = i32::from(*self.hour_24);
-                        let mut m = i32::from(*self.minute);
-                        if ui
-                            .add(
-                                TwoUiNumberPicker::new(self.id_salt, &mut h, 0, 23)
-                                    .width(num_w)
-                                    .min_digits(2),
-                            )
-                            .changed()
-                        {
-                            *self.hour_24 = h.rem_euclid(24) as u8;
-                            changed = true;
-                        }
-                        let (cr, _) = ui.allocate_exact_size(vec2(colon_w, wheel_h), Sense::hover());
-                        ui.painter().galley(
-                            pos2(cr.left(), cr.center().y - colon_g.size().y * 0.5),
-                            colon_g,
-                            p.text_primary,
-                        );
-                        if ui
-                            .add(
-                                TwoUiNumberPicker::new("tp_min", &mut m, 0, 59)
-                                    .width(num_w)
-                                    .min_digits(2),
-                            )
-                            .changed()
-                        {
-                            *self.minute = m.rem_euclid(60) as u8;
-                            changed = true;
-                        }
-                    } else {
-                        let is_pm = *self.hour_24 >= 12;
-                        let mut h12 = match *self.hour_24 % 12 {
-                            0 => 12,
-                            v => i32::from(v),
-                        };
-                        let mut m = i32::from(*self.minute);
-                        let mut ampm_idx = if is_pm { 1 } else { 0 };
+        ui.push_id(self.id_salt, |ui| {
+            centered_column(ui, content_w, |ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(content_w, wheel_h),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = spacing;
+                        if self.is_24_hour {
+                            let mut h = i32::from(*self.hour_24);
+                            let mut m = i32::from(*self.minute);
+                            if ui
+                                .add(
+                                    TwoUiNumberPicker::new("tp_h24", &mut h, 0, 23)
+                                        .width(num_w)
+                                        .min_digits(2),
+                                )
+                                .changed()
+                            {
+                                *self.hour_24 = h.rem_euclid(24) as u8;
+                                changed = true;
+                            }
+                            let (cr, _) =
+                                ui.allocate_exact_size(vec2(colon_w, wheel_h), Sense::hover());
+                            ui.painter().galley(
+                                pos2(cr.left(), cr.center().y - colon_g.size().y * 0.5),
+                                colon_g,
+                                p.text_primary,
+                            );
+                            if ui
+                                .add(
+                                    TwoUiNumberPicker::new("tp_min", &mut m, 0, 59)
+                                        .width(num_w)
+                                        .min_digits(2),
+                                )
+                                .changed()
+                            {
+                                *self.minute = m.rem_euclid(60) as u8;
+                                changed = true;
+                            }
+                        } else {
+                            let is_pm = *self.hour_24 >= 12;
+                            let mut h12 = match *self.hour_24 % 12 {
+                                0 => 12,
+                                v => i32::from(v),
+                            };
+                            let mut m = i32::from(*self.minute);
+                            let mut ampm_idx = if is_pm { 1 } else { 0 };
 
-                        if ui
-                            .add(
-                                TwoUiNumberPicker::new(self.id_salt, &mut h12, 1, 12)
-                                    .width(num_w)
-                                    .min_digits(2),
-                            )
-                            .changed()
-                        {
-                            let base = if ampm_idx == 1 { 12 } else { 0 };
-                            *self.hour_24 = (base + (h12 % 12)) as u8;
-                            changed = true;
+                            if ui
+                                .add(
+                                    TwoUiNumberPicker::new("tp_h12", &mut h12, 1, 12)
+                                        .width(num_w)
+                                        .min_digits(2),
+                                )
+                                .changed()
+                            {
+                                let base = if ampm_idx == 1 { 12 } else { 0 };
+                                *self.hour_24 = (base + (h12 % 12)) as u8;
+                                changed = true;
+                            }
+                            let (cr, _) =
+                                ui.allocate_exact_size(vec2(colon_w, wheel_h), Sense::hover());
+                            ui.painter().galley(
+                                pos2(cr.left(), cr.center().y - colon_g.size().y * 0.5),
+                                colon_g,
+                                p.text_primary,
+                            );
+                            if ui
+                                .add(
+                                    TwoUiNumberPicker::new("tp_min", &mut m, 0, 59)
+                                        .width(num_w)
+                                        .min_digits(2),
+                                )
+                                .changed()
+                            {
+                                *self.minute = m.rem_euclid(60) as u8;
+                                changed = true;
+                            }
+                            if ui
+                                .add(
+                                    TwoUiNumberPicker::new("tp_ampm", &mut ampm_idx, 0, 1)
+                                        .width(ampm_w)
+                                        .text_size(21.0)
+                                        .wrap_around(false)
+                                        .displayed_labels(&["AM", "PM"]),
+                                )
+                                .changed()
+                            {
+                                let hour12_zero = *self.hour_24 % 12;
+                                *self.hour_24 = hour12_zero + if ampm_idx == 1 { 12 } else { 0 };
+                                changed = true;
+                            }
                         }
-                        let (cr, _) = ui.allocate_exact_size(vec2(colon_w, wheel_h), Sense::hover());
-                        ui.painter().galley(
-                            pos2(cr.left(), cr.center().y - colon_g.size().y * 0.5),
-                            colon_g,
-                            p.text_primary,
-                        );
-                        if ui
-                            .add(
-                                TwoUiNumberPicker::new("tp_min", &mut m, 0, 59)
-                                    .width(num_w)
-                                    .min_digits(2),
-                            )
-                            .changed()
-                        {
-                            *self.minute = m.rem_euclid(60) as u8;
-                            changed = true;
-                        }
-                        if ui
-                            .add(
-                                TwoUiNumberPicker::new("tp_ampm", &mut ampm_idx, 0, 1)
-                                    .width(ampm_w)
-                                    .text_size(21.0)
-                                    .wrap_around(false)
-                                    .displayed_labels(&["AM", "PM"]),
-                            )
-                            .changed()
-                        {
-                            let hour12_zero = *self.hour_24 % 12;
-                            *self.hour_24 = hour12_zero + if ampm_idx == 1 { 12 } else { 0 };
-                            changed = true;
-                        }
-                    }
-                },
-            );
+                    },
+                );
+            });
         });
 
         changed

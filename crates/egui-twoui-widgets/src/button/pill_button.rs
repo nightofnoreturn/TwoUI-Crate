@@ -1,10 +1,10 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
-    Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, StrokeKind,
+    Ui, Vec2, Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    font_id, interaction_factors, interactive_fill, paint_pill_press_ripple, recoil_rect,
+    font_id, interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect,
     theme_from_ui, tokens::dimens, TwoUiFontWeight,
 };
 
@@ -179,7 +179,10 @@ impl Widget for TwoUiButton {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
@@ -218,12 +221,23 @@ impl Widget for TwoUiButton {
 
             let final_fill = if !is_enabled {
                 if base_fill == Color32::TRANSPARENT {
-                    Color32::TRANSPARENT
+                    if theme.show_button_shapes {
+                        p.surface_container.gamma_multiply(0.30)
+                    } else {
+                        Color32::TRANSPARENT
+                    }
                 } else {
                     base_fill.gamma_multiply(0.42)
                 }
             } else if base_fill == Color32::TRANSPARENT {
-                if hover_t > 0.001 {
+                if theme.show_button_shapes && !matches!(self.style, TwoUiButtonStyle::Outline) {
+                    let shape_base = p.surface_container.gamma_multiply(0.55);
+                    if hover_t > 0.001 {
+                        shape_base.blend(p.hover_overlay.gamma_multiply(hover_t))
+                    } else {
+                        shape_base
+                    }
+                } else if hover_t > 0.001 {
                     p.hover_overlay.gamma_multiply(hover_t)
                 } else {
                     Color32::TRANSPARENT
@@ -247,7 +261,9 @@ impl Widget for TwoUiButton {
 
             ui.painter()
                 .rect(rect, radius, final_fill, final_border, StrokeKind::Inside);
-            paint_pill_press_ripple(ui, rect, radius, p, press_t);
+            if is_enabled {
+                paint_touch_ripple(ui, rect, radius, p, &response);
+            }
 
             if self.loading {
                 let spin_rect = Rect::from_center_size(paint_rect.center(), Vec2::splat(22.0));
@@ -269,7 +285,7 @@ impl Widget for TwoUiButton {
                     let icon_active = is_primary
                         || (is_enabled
                             && (response.hovered() || response.is_pointer_button_down_on()));
-                    icon.for_state(icon_active).paint(ui, icon_rect, final_text);
+                    icon.paint_for_state(ui, response.id, icon_rect, final_text, icon_active);
                 }
 
                 if !self.text.is_empty() {

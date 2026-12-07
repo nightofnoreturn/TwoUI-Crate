@@ -1,6 +1,6 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Rect, Response, Role, Sense, Ui, Vec2,
-    Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Rect, Response, Role, Sense,
+    Ui, Vec2, Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
@@ -167,7 +167,10 @@ impl Widget for CardItem {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
@@ -201,10 +204,12 @@ impl Widget for CardItem {
                 };
                 let icon_active = self.selected
                     || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
-                icon.for_state(icon_active).paint(
+                icon.paint_for_state(
                     ui,
+                    response.id,
                     Rect::from_center_size(icon_box.center(), Vec2::splat(22.0)),
                     tint,
+                    icon_active,
                 );
                 cursor_x += icon_slot;
             }

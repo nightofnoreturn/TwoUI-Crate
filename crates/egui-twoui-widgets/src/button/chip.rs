@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
-    Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, StrokeKind,
+    Ui, Vec2, Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_toggle, ease_release, font_id, interaction_factors, interactive_fill,
-    paint_pill_press_ripple, recoil_rect, theme_from_ui, tokens::dimens, TwoUiFontWeight,
+    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens, TwoUiFontWeight,
 };
 
 /// Capsule filter/choice chip (`34dp` height).
@@ -70,7 +70,10 @@ impl Widget for TwoUiChip {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
+        if is_enabled {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+        }
 
         if ui.is_rect_visible(rect) {
             let (pt, ht) = if is_enabled {
@@ -100,8 +103,8 @@ impl Widget for TwoUiChip {
             let chip_r = CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS);
             ui.painter()
                 .rect(rect, chip_r, fill, border, StrokeKind::Inside);
-            if pt > 0.001 {
-                paint_pill_press_ripple(ui, rect, chip_r, p, pt);
+            if is_enabled {
+                paint_touch_ripple(ui, rect, chip_r, p, &response);
             }
 
             let fg = p
@@ -113,13 +116,15 @@ impl Widget for TwoUiChip {
             if let Some(icon) = self.icon {
                 let icon_active = self.selected
                     || (is_enabled && (response.hovered() || response.is_pointer_button_down_on()));
-                icon.for_state(icon_active).paint(
+                icon.paint_for_state(
                     ui,
+                    response.id,
                     Rect::from_center_size(
                         pos2(sx + icon_w * 0.5, paint_r.center().y),
                         Vec2::splat(icon_w),
                     ),
                     fg,
+                    icon_active,
                 );
             }
             ui.painter().galley(

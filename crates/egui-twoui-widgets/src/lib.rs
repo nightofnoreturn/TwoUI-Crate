@@ -32,4 +32,6 @@ pub use progress::{TwoUiProgressBar, TwoUiSpinner, SpinnerSize};
 #[cfg(feature = "qrcode")]
 pub use qrcode::TwoUiQrCode;
 pub use seekbar::{TwoUiSeekBar, TwoUiSeekBarPlus, TwoUiSeekBarPro, SeekBarMode};
-pub use tabs::{BottomNavBar, BottomNavItem, BottomNavOverflowItem, MainTabBar, SubTabBar};
+pub use tabs::{
+    BottomNavBar, BottomNavItem, BottomNavOverflowItem, MainTabBar, SubTabBar, SubTabStyle,
+};
