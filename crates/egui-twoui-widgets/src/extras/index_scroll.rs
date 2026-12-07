@@ -1,4 +1,4 @@
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Sense, Ui};
+use egui::{pos2, vec2, Align2, CornerRadius, FontFamily, FontId, Id, Rect, Sense, Ui};
 use egui_twoui_tokens::{paint_optional_frosted_surface, theme_from_ui, tokens::gray, ElevationTier};
 
 /// Sticky A–Z fast-scroll index rail.

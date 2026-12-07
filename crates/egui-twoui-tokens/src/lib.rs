@@ -228,7 +228,7 @@ mod tests {
         install_themes(&ctx, None, TwoUiMode::Light);
         assert_eq!(theme_from_ctx(&ctx).effects, TwoUiEffects::minimal());
         assert_eq!(
-            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("twoui_icon_state_pop"))),
             Some(false)
         );
 
@@ -236,14 +236,14 @@ mod tests {
         set_effects(&ctx, all);
         assert_eq!(theme_from_ctx(&ctx).effects, all);
         assert_eq!(
-            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("twoui_icon_state_pop"))),
             Some(true)
         );
 
         install_themes(&ctx, None, TwoUiMode::Dark);
         assert_eq!(theme_from_ctx(&ctx).effects, all);
         assert_eq!(
-            ctx.data(|d| d.get_temp::<bool>(Id::unique("twoui_icon_state_pop"))),
+            ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("twoui_icon_state_pop"))),
             Some(true)
         );
     }
