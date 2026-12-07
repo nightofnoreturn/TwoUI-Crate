@@ -1,4 +1,4 @@
-//! Root application state, drawer/scaffold wiring, and floating bottom bars for [`ShowcaseApp`].
+//! Root application state, drawer/scaffold wiring, and floating bottom bars for `ShowcaseApp`.
 
 use egui::{Color32, Frame, Id, Pos2, Ui};
 use egui_twoui::prelude::*;

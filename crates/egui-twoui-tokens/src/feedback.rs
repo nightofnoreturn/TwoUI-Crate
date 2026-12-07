@@ -1,10 +1,17 @@
-//! Touch press recoil, surface elevation, concentric corners, and cubic-Bézier motion helpers.
+//! Touch press recoil, surface elevation, concentric corners, and radial ripple helpers.
+
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use egui::{
-    epaint::Shadow, Color32, Context, CornerRadius, Frame, Id, InnerResponse, Margin, Rect,
-    Response, Shape, Ui, Vec2,
+    epaint::{Mesh, Shadow},
+    pos2, vec2, Color32, CornerRadius, Frame, InnerResponse, Margin, Pos2, Rect, Response, Shape,
+    Ui, Vec2,
 };
 
+pub use crate::motion::{
+    animate_toggle, animate_toggle_ctx, cubic_bezier, ease_fast_out_slow_in, ease_release,
+    ease_sine_in_out_80, ease_sine_out_33, ease_sine_out_70, ease_sine_out_80,
+};
 use crate::palette::TwoUiPalette;
 
 /// Surface elevation tiers.
@@ -49,6 +56,46 @@ pub fn concentric_radius(outer_radius: u8, inset: f32) -> CornerRadius {
     CornerRadius::same(inner)
 }
 
+/// Paints an elevated borderless frosted surface with smooth elevation interpolation (`0.0..=1.0`).
+pub fn paint_frosted_surface_elevated(
+    ui: &Ui,
+    rect: Rect,
+    corner_radius: CornerRadius,
+    fill: Color32,
+    tier: ElevationTier,
+    dark: bool,
+    elevation_t: f32,
+) {
+    let t = elevation_t.clamp(0.0, 1.0);
+    if t <= 0.001 || rect.width() <= 1.0 || rect.height() <= 1.0 {
+        return;
+    }
+    if let Some(blur_shape) = crate::backdrop_blur::backdrop_blur_shape_elevated(
+        ui.ctx(),
+        rect,
+        corner_radius,
+        fill,
+        tier,
+        dark,
+        t,
+    ) {
+        ui.painter().add(blur_shape);
+        return;
+    }
+
+    let mut shadow = elevation_shadow(tier, dark);
+    if shadow != Shadow::NONE {
+        shadow.offset[1] = (f32::from(shadow.offset[1]) * t).round() as i8;
+        shadow.blur = (f32::from(shadow.blur) * t).round() as u8;
+        shadow.color = shadow.color.gamma_multiply(t);
+        if shadow.color.a() > 0 {
+            ui.painter().add(shadow.as_shape(rect, corner_radius));
+        }
+    }
+    ui.painter()
+        .rect_filled(rect, corner_radius, fill.gamma_multiply(t));
+}
+
 /// Paints an elevated borderless frosted surface (using GPU backdrop blur when active).
 pub fn paint_frosted_surface(
     ui: &Ui,
@@ -59,18 +106,7 @@ pub fn paint_frosted_surface(
     tier: ElevationTier,
     dark: bool,
 ) {
-    if let Some(blur_shape) =
-        crate::backdrop_blur::backdrop_blur_shape(ui.ctx(), rect, corner_radius, fill, tier, dark)
-    {
-        ui.painter().add(blur_shape);
-        return;
-    }
-
-    let shadow = elevation_shadow(tier, dark);
-    if shadow != Shadow::NONE {
-        ui.painter().add(shadow.as_shape(rect, corner_radius));
-    }
-    ui.painter().rect_filled(rect, corner_radius, fill);
+    paint_frosted_surface_elevated(ui, rect, corner_radius, fill, tier, dark, 1.0);
 }
 
 /// Renders `add_contents` inside a borderless floating container backed by GPU backdrop blur
@@ -123,78 +159,6 @@ pub fn paint_floating_capsule(
         ElevationTier::Md,
         dark,
     );
-}
-
-/// Evaluates a cubic Bézier easing curve `(x1, y1, x2, y2)` at `t in 0.0..=1.0`.
-pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    let mut lo = 0.0_f32;
-    let mut hi = 1.0_f32;
-    let mut u = t;
-    for _ in 0..10 {
-        let inv = 1.0 - u;
-        let x = 3.0 * inv * inv * u * x1 + 3.0 * inv * u * u * x2 + u * u * u;
-        if x < t {
-            lo = u;
-        } else {
-            hi = u;
-        }
-        u = 0.5 * (lo + hi);
-    }
-    let inv = 1.0 - u;
-    3.0 * inv * inv * u * y1 + 3.0 * inv * u * u * y2 + u * u * u
-}
-
-/// Release deceleration curve (`0.22, 0.25, 0.0, 1.0`).
-pub fn ease_release(t: f32) -> f32 {
-    cubic_bezier(0.22, 0.25, 0.0, 1.0, t)
-}
-
-/// Out-70 sine curve (`0.17, 0.17, 0.3, 1.0`).
-pub fn ease_sine_out_70(t: f32) -> f32 {
-    cubic_bezier(0.17, 0.17, 0.3, 1.0, t)
-}
-
-/// Out-80 sine curve (`0.17, 0.17, 0.2, 1.0`).
-pub fn ease_sine_out_80(t: f32) -> f32 {
-    cubic_bezier(0.17, 0.17, 0.2, 1.0, t)
-}
-
-/// In-out-80 curve (`0.33, 0.0, 0.2, 1.0`).
-pub fn ease_sine_in_out_80(t: f32) -> f32 {
-    cubic_bezier(0.33, 0.0, 0.2, 1.0, t)
-}
-
-/// Standard fast-out-slow-in curve (`0.4, 0.0, 0.2, 1.0`).
-pub fn ease_fast_out_slow_in(t: f32) -> f32 {
-    cubic_bezier(0.4, 0.0, 0.2, 1.0, t)
-}
-
-/// Animates a boolean toggle `0.0..=1.0` with a directional easing function.
-pub fn animate_toggle(
-    ui: &Ui,
-    id: Id,
-    target: bool,
-    duration: f32,
-    ease: fn(f32) -> f32,
-) -> f32 {
-    animate_toggle_ctx(ui.ctx(), id, target, duration, ease)
-}
-
-/// Context-level helper matching [`animate_toggle`], also usable by overlays (`Modal`/`Area`).
-pub fn animate_toggle_ctx(
-    ctx: &Context,
-    id: Id,
-    target: bool,
-    duration: f32,
-    ease: fn(f32) -> f32,
-) -> f32 {
-    let linear = ctx.animate_bool_with_time(id, target, duration);
-    if target {
-        ease(linear)
-    } else {
-        1.0 - ease(1.0 - linear)
-    }
 }
 
 /// Computes `0.0..=1.0` press and hover progress (`100ms` press, `350ms` `(0.22, 0.25, 0.0, 1.0)` release).
@@ -295,4 +259,178 @@ pub fn paint_pill_press_ripple(
         Color32::from_black_alpha(alpha)
     };
     ui.painter().rect_filled(rect, corner_radius, col);
+}
+
+#[derive(Clone, Copy)]
+struct TouchRippleMem {
+    origin: Pos2,
+    start_time: f64,
+    release_time: Option<f64>,
+    active: bool,
+    was_down: bool,
+}
+
+/// Paints a pointer-origin radial ripple clipped cleanly inside the rounded `rect` (`corner_radius`).
+pub fn paint_touch_ripple(
+    ui: &Ui,
+    rect: Rect,
+    corner_radius: CornerRadius,
+    palette: &TwoUiPalette,
+    response: &Response,
+) {
+    if rect.width() <= 2.0 || rect.height() <= 2.0 {
+        return;
+    }
+    let ctx = ui.ctx();
+    let now = ctx.input(|i| i.time);
+    let key = response.id.with("twoui_touch_ripple");
+    let down = response.is_pointer_button_down_on()
+        || (response.has_focus() && ui.input(|i| i.key_down(egui::Key::Space)));
+
+    let mem = ctx.data_mut(|d| {
+        let state = d.get_temp_mut_or_insert_with(key, || TouchRippleMem {
+            origin: rect.center(),
+            start_time: now,
+            release_time: None,
+            active: false,
+            was_down: false,
+        });
+        if down && !state.was_down {
+            let safe = rect.shrink(1.0);
+            let raw = response.interact_pointer_pos().unwrap_or(rect.center());
+            state.origin = pos2(
+                raw.x.clamp(safe.left(), safe.right()),
+                raw.y.clamp(safe.top(), safe.bottom()),
+            );
+            state.start_time = now;
+            state.release_time = None;
+            state.active = true;
+        } else if !down && state.was_down && state.active && state.release_time.is_none() {
+            state.release_time = Some(now);
+        }
+        state.was_down = down;
+        *state
+    });
+
+    if !mem.active {
+        return;
+    }
+
+    let expand_t = ease_sine_out_80(((now - mem.start_time) as f32 / 0.24).clamp(0.0, 1.0));
+    let fade = if let Some(rel) = mem.release_time {
+        1.0 - ease_sine_out_33(((now - rel) as f32 / 0.22).clamp(0.0, 1.0))
+    } else {
+        1.0
+    };
+
+    if fade <= 0.001 {
+        ctx.data_mut(|d| {
+            if let Some(st) = d.get_temp_mut::<TouchRippleMem>(key) {
+                st.active = false;
+            }
+        });
+        return;
+    }
+
+    if expand_t < 1.0 || mem.release_time.is_some() {
+        ctx.request_repaint();
+    }
+
+    let origin = mem.origin;
+    let max_dist = [
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.left_bottom(),
+    ]
+    .into_iter()
+    .map(|c| c.distance(origin))
+    .fold(0.0_f32, f32::max);
+    let radius = (max_dist * expand_t).max(1.0);
+    let r_core = radius * 0.72;
+    let feather = (radius - r_core).max(1e-3);
+
+    let dark = palette.round_and_bg.r() < 40;
+    let peak_alpha = ((if dark { 44.0 } else { 28.0 }) * fade).round() as u8;
+    if peak_alpha == 0 {
+        return;
+    }
+    let peak_col = if dark {
+        Color32::from_white_alpha(peak_alpha)
+    } else {
+        Color32::from_black_alpha(peak_alpha)
+    };
+    let zero_col = if dark {
+        Color32::from_white_alpha(0)
+    } else {
+        Color32::from_black_alpha(0)
+    };
+
+    let half_min = (rect.width() * 0.5).min(rect.height() * 0.5);
+    let r_ne = f32::from(corner_radius.ne).min(half_min);
+    let r_se = f32::from(corner_radius.se).min(half_min);
+    let r_sw = f32::from(corner_radius.sw).min(half_min);
+    let r_nw = f32::from(corner_radius.nw).min(half_min);
+
+    let mut perim = Vec::with_capacity(32);
+    let corners = [
+        (pos2(rect.right() - r_ne, rect.top() + r_ne), r_ne, -FRAC_PI_2, 0.0),
+        (pos2(rect.right() - r_se, rect.bottom() - r_se), r_se, 0.0, FRAC_PI_2),
+        (pos2(rect.left() + r_sw, rect.bottom() - r_sw), r_sw, FRAC_PI_2, PI),
+        (pos2(rect.left() + r_nw, rect.top() + r_nw), r_nw, PI, 1.5 * PI),
+    ];
+    for (center, rad, a0, a1) in corners {
+        if rad <= 0.25 {
+            perim.push(center);
+        } else {
+            let steps = 7usize;
+            for s in 0..=steps {
+                let a = egui::lerp(a0..=a1, s as f32 / steps as f32);
+                perim.push(center + vec2(a.cos(), a.sin()) * rad);
+            }
+        }
+    }
+
+    let n = perim.len();
+    if n < 3 {
+        return;
+    }
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(origin, peak_col);
+
+    for pt in &perim {
+        let delta = *pt - origin;
+        let dist = delta.length().max(1e-3);
+        let dir = delta / dist;
+        let r1 = r_core.min(dist);
+        let r2 = radius.min(dist);
+        let outer_col = if dist <= r_core {
+            peak_col
+        } else if dist <= radius {
+            let t = 1.0 - (dist - r_core) / feather;
+            let a = (f32::from(peak_alpha) * t).round() as u8;
+            if dark {
+                Color32::from_white_alpha(a)
+            } else {
+                Color32::from_black_alpha(a)
+            }
+        } else {
+            zero_col
+        };
+        mesh.colored_vertex(origin + dir * r1, peak_col);
+        mesh.colored_vertex(origin + dir * r2, outer_col);
+    }
+
+    for i in 0..n {
+        let next = (i + 1) % n;
+        let i_in = 1 + (i * 2) as u32;
+        let i_out = i_in + 1;
+        let n_in = 1 + (next * 2) as u32;
+        let n_out = n_in + 1;
+        mesh.add_triangle(0, i_in, n_in);
+        mesh.add_triangle(i_in, i_out, n_out);
+        mesh.add_triangle(i_in, n_out, n_in);
+    }
+
+    ui.painter().add(Shape::mesh(mesh));
 }

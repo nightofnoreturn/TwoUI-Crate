@@ -1,4 +1,4 @@
-//! Static sample data, navigation pages, and preset definitions for [`ShowcaseApp`].
+//! Static sample data, navigation pages, and preset definitions for `ShowcaseApp`.
 
 use egui::Color32;
 use egui_twoui::prelude::TwoUiIcon;

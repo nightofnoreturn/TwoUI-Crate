@@ -17,6 +17,7 @@ pub struct TwoUiTheme {
     pub dialog_corner_radius: u8,
     pub button_corner_radius: u8,
     pub animation_time: f32,
+    pub show_button_shapes: bool,
 }
 
 impl Default for TwoUiTheme {
@@ -35,6 +36,7 @@ impl TwoUiTheme {
             dialog_corner_radius: dimens::DIALOG_CORNER_RADIUS,
             button_corner_radius: dimens::BUTTON_CORNER_RADIUS,
             animation_time: 0.20,
+            show_button_shapes: false,
         }
     }
 
@@ -47,6 +49,7 @@ impl TwoUiTheme {
             dialog_corner_radius: dimens::DIALOG_CORNER_RADIUS,
             button_corner_radius: dimens::BUTTON_CORNER_RADIUS,
             animation_time: 0.20,
+            show_button_shapes: false,
         }
     }
 
@@ -61,6 +64,12 @@ impl TwoUiTheme {
     /// Overrides the primary accent color across the palette.
     pub fn with_accent(mut self, accent: Color32) -> Self {
         self.palette = self.palette.with_accent(accent);
+        self
+    }
+
+    /// Enables subtle background fills on borderless/text buttons for desktop accessibility.
+    pub fn with_show_button_shapes(mut self, enabled: bool) -> Self {
+        self.show_button_shapes = enabled;
         self
     }
 
@@ -275,4 +284,13 @@ pub fn theme_from_ctx(ctx: &Context) -> TwoUiTheme {
 /// Convenience wrapper over [`theme_from_ctx`] taking a `&Ui`.
 pub fn theme_from_ui(ui: &Ui) -> TwoUiTheme {
     theme_from_ctx(ui.ctx())
+}
+
+/// Updates [`TwoUiTheme::show_button_shapes`] stored on `ctx`.
+pub fn set_show_button_shapes(ctx: &Context, enabled: bool) {
+    let mut theme = theme_from_ctx(ctx);
+    if theme.show_button_shapes != enabled {
+        theme.show_button_shapes = enabled;
+        ctx.data_mut(|d| d.insert_temp(theme_storage_id(), theme));
+    }
 }

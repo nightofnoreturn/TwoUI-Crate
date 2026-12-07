@@ -2,6 +2,7 @@
 
 pub mod backdrop_blur;
 pub mod feedback;
+pub mod motion;
 pub mod palette;
 pub mod system_mode;
 pub mod theme;
@@ -12,17 +13,23 @@ pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
 };
 pub use feedback::{
-    animate_toggle, animate_toggle_ctx, concentric_radius, cubic_bezier,
-    ease_fast_out_slow_in, ease_release, ease_sine_in_out_80, ease_sine_out_70,
-    ease_sine_out_80, elevation_shadow, interaction_factors, interactive_fill,
-    paint_floating_capsule, paint_frosted_surface, paint_pill_press_ripple, paint_state_overlay,
-    recoil_rect, show_frosted_frame, ElevationTier,
+    concentric_radius, elevation_shadow, interaction_factors, interactive_fill,
+    paint_floating_capsule, paint_frosted_surface, paint_frosted_surface_elevated,
+    paint_pill_press_ripple, paint_state_overlay, paint_touch_ripple, recoil_rect,
+    show_frosted_frame, ElevationTier,
+};
+pub use motion::{
+    animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
+    animate_spring_2d_ctx, animate_spring_ctx, animate_toggle, animate_toggle_ctx, cubic_bezier,
+    ease_elastic, ease_elastic_40, ease_elastic_50, ease_fast_out_slow_in, ease_release,
+    ease_sine_in_out_70, ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33,
+    ease_sine_out_70, ease_sine_out_80, PresenceState, Spring1D, Spring2D, SpringConfig,
 };
 pub use palette::{TwoUiMode, TwoUiPalette};
 pub use system_mode::detect_system_mode;
 pub use theme::{
-    apply_theme, install_themes, install_themes_with_preference, theme_from_ctx, theme_from_ui,
-    TwoUiTheme,
+    apply_theme, install_themes, install_themes_with_preference, set_show_button_shapes,
+    theme_from_ctx, theme_from_ui, TwoUiTheme,
 };
 pub use tokens::{colors, dimens, gray};
 #[cfg(feature = "font")]
@@ -70,5 +77,128 @@ mod tests {
         assert_eq!(concentric_radius(255, 6.0).nw, 255);
         assert_eq!(concentric_radius(22, 4.0).nw, 18);
         assert_eq!(concentric_radius(6, 10.0).nw, 0);
+    }
+
+    #[test]
+    fn elastic_interpolator_boundaries_and_overshoot() {
+        assert_eq!(ease_elastic_40(0.0), 0.0);
+        assert_eq!(ease_elastic_40(1.0), 1.0);
+        assert_eq!(ease_elastic_50(0.0), 0.0);
+        assert_eq!(ease_elastic_50(1.0), 1.0);
+
+        let peak = (1..40)
+            .map(|i| ease_elastic_50(i as f32 / 40.0))
+            .fold(0.0_f32, f32::max);
+        assert!(peak > 1.0, "expected elastic overshoot > 1.0, got {peak}");
+    }
+
+    #[test]
+    fn spring_1d_converges_and_settles_across_damping_regimes() {
+        let dt = 1.0 / 60.0;
+
+        // Critically damped snappy spring
+        let mut snappy = Spring1D::new(0.0, SpringConfig::SNAPPY);
+        for _ in 0..120 {
+            snappy.step(1.0, dt);
+        }
+        assert_eq!(snappy.value, 1.0);
+        assert!(snappy.is_settled(1.0));
+
+        // Underdamped bouncy spring overshoots > 1.0 before settling
+        let mut bouncy = Spring1D::new(0.0, SpringConfig::BOUNCY);
+        let mut max_val = 0.0_f32;
+        for _ in 0..180 {
+            bouncy.step(1.0, dt);
+            max_val = max_val.max(bouncy.value);
+        }
+        assert!(max_val > 1.02, "expected underdamped overshoot > 1.02, got {max_val}");
+        assert_eq!(bouncy.value, 1.0);
+
+        // Overdamped spring approaches monotonically without overshoot
+        let mut over = Spring1D::new(0.0, SpringConfig {
+            stiffness: 600.0,
+            damping_ratio: 1.5,
+        });
+        for _ in 0..240 {
+            over.step(1.0, dt);
+            assert!(over.value <= 1.0001, "overdamped spring must not overshoot: {}", over.value);
+        }
+        assert_eq!(over.value, 1.0);
+
+        // Huge dt clamping stays finite
+        let mut clamped = Spring1D::new(0.0, SpringConfig::BOUNCY);
+        clamped.step(10.0, 5.0);
+        assert!(clamped.value.is_finite());
+        assert!(clamped.velocity.is_finite());
+    }
+
+    #[test]
+    fn spring_2d_converges_to_target() {
+        let mut s = Spring2D::new(vec2(0.0, 0.0), SpringConfig::STIFF);
+        let target = vec2(120.0, -40.0);
+        for _ in 0..180 {
+            s.step(target, 1.0 / 60.0);
+        }
+        assert!((s.value() - target).length() < 0.01);
+    }
+
+    #[test]
+    fn presence_lifecycle_enters_and_exits_smoothly() {
+        let ctx = Context::default();
+        let id = egui::Id::new("presence_test");
+
+        let (st0, rep0) = motion::animate_presence_at(&ctx, id, false, 0.2, 0.2, 0.0);
+        assert!(!st0.visible);
+        assert!(!rep0);
+
+        let (st1, rep1) = motion::animate_presence_at(&ctx, id, true, 0.2, 0.2, 0.0);
+        assert!(st1.visible);
+        assert!(st1.entering);
+        assert!(rep1);
+
+        let (st2, rep2) = motion::animate_presence_at(&ctx, id, true, 0.2, 0.2, 0.05);
+        assert!(st2.visible);
+        assert!(st2.progress > 0.2 && st2.progress < 0.3);
+        assert!(rep2);
+
+        // Finish entering in 4 * 50ms steps
+        let mut t = 0.05;
+        for _ in 0..4 {
+            t += 0.05;
+            let _ = motion::animate_presence_at(&ctx, id, true, 0.2, 0.2, t);
+        }
+        let (st_full, rep_full) = motion::animate_presence_at(&ctx, id, true, 0.2, 0.2, t);
+        assert_eq!(st_full.progress, 1.0);
+        assert!(!rep_full);
+
+        // Start closing: stays visible while ramping down
+        t += 0.05;
+        let (st_exit, rep_exit) = motion::animate_presence_at(&ctx, id, false, 0.2, 0.2, t);
+        assert!(st_exit.visible);
+        assert!(!st_exit.entering);
+        assert!(st_exit.progress < 1.0 && st_exit.progress > 0.5);
+        assert!(rep_exit);
+
+        for _ in 0..4 {
+            t += 0.05;
+            let _ = motion::animate_presence_at(&ctx, id, false, 0.2, 0.2, t);
+        }
+        let (st_done, rep_done) = motion::animate_presence_at(&ctx, id, false, 0.2, 0.2, t);
+        assert!(!st_done.visible);
+        assert_eq!(st_done.progress, 0.0);
+        assert!(!rep_done);
+    }
+
+    #[test]
+    fn show_button_shapes_toggles_theme_flag() {
+        let ctx = Context::default();
+        install_themes(&ctx, None, TwoUiMode::Light);
+        assert!(!theme_from_ctx(&ctx).show_button_shapes);
+
+        set_show_button_shapes(&ctx, true);
+        assert!(theme_from_ctx(&ctx).show_button_shapes);
+
+        set_show_button_shapes(&ctx, false);
+        assert!(!theme_from_ctx(&ctx).show_button_shapes);
     }
 }

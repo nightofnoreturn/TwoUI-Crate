@@ -40,7 +40,20 @@ pub(crate) fn backdrop_blur_shape(
     tier: ElevationTier,
     dark: bool,
 ) -> Option<Shape> {
-    if !is_backdrop_blur_enabled(ctx)
+    backdrop_blur_shape_elevated(ctx, rect, corner_radius, fill, tier, dark, 1.0)
+}
+
+pub(crate) fn backdrop_blur_shape_elevated(
+    ctx: &Context,
+    rect: Rect,
+    corner_radius: CornerRadius,
+    fill: Color32,
+    tier: ElevationTier,
+    dark: bool,
+    elevation_t: f32,
+) -> Option<Shape> {
+    if elevation_t <= 0.001
+        || !is_backdrop_blur_enabled(ctx)
         || fill.a() == 0
         || rect.width() <= 1.0
         || rect.height() <= 1.0
@@ -57,11 +70,12 @@ pub(crate) fn backdrop_blur_shape(
             fill,
             tier,
             dark,
+            elevation_t,
         ))
     }
     #[cfg(not(all(feature = "blur", not(target_arch = "wasm32"))))]
     {
-        let _ = (corner_radius, tier, dark);
+        let _ = (corner_radius, tier, dark, elevation_t);
         None
     }
 }
@@ -194,6 +208,7 @@ void main() {
         tint_rgb: [f32; 3],
         tint_alpha: f32,
         presence: f32,
+        blur_strength: f32,
         shadow_offset_y: f32,
         shadow_blur: f32,
         shadow_alpha: f32,
@@ -207,12 +222,14 @@ void main() {
         fill: Color32,
         tier: ElevationTier,
         dark: bool,
+        elevation_t: f32,
     ) -> Shape {
+        let elev_t = elevation_t.clamp(0.0, 1.0);
         let [r, g, b, a] = fill.to_srgba_unmultiplied();
         let r_f = f32::from(r) / 255.0;
         let g_f = f32::from(g) / 255.0;
         let b_f = f32::from(b) / 255.0;
-        let presence = (f32::from(a) / 204.0).clamp(0.0, 1.0);
+        let presence = ((f32::from(a) / 204.0).clamp(0.0, 1.0)) * elev_t;
         let lum = 0.299 * r_f + 0.587 * g_f + 0.114 * b_f;
         let tint_alpha = if dark || lum < 0.35 { 0.68 } else { 0.72 };
 
@@ -221,9 +238,9 @@ void main() {
             (0.0, 0.0, 0.0)
         } else {
             (
-                f32::from(shadow.offset[1]),
-                f32::from(shadow.blur),
-                f32::from(shadow.color.a()) / 255.0,
+                f32::from(shadow.offset[1]) * elev_t,
+                f32::from(shadow.blur) * elev_t,
+                (f32::from(shadow.color.a()) / 255.0) * elev_t,
             )
         };
         let halo_pt = if shadow_alpha > 0.001 {
@@ -238,6 +255,7 @@ void main() {
             tint_rgb: [r_f, g_f, b_f],
             tint_alpha,
             presence,
+            blur_strength: elev_t,
             shadow_offset_y,
             shadow_blur,
             shadow_alpha,
@@ -483,10 +501,12 @@ void main() {
                 gl.bind_vertex_array(Some(pipe.vao));
                 gl.active_texture(glow::TEXTURE0);
 
+                let blur_offset = 0.35 + 1.65 * params.blur_strength;
+
                 // Downsample: 0 -> 1 -> 2 -> 3 -> 4
                 gl.use_program(Some(pipe.down.program));
                 gl.uniform_1_i32(pipe.down.u_tex.as_ref(), 0);
-                gl.uniform_1_f32(pipe.down.u_offset.as_ref(), 2.0);
+                gl.uniform_1_f32(pipe.down.u_offset.as_ref(), blur_offset);
                 for pair in pyr.levels.windows(2) {
                     let (src, dst) = (&pair[0], &pair[1]);
                     gl.bind_framebuffer(glow::FRAMEBUFFER, Some(dst.fbo));
@@ -503,7 +523,7 @@ void main() {
                 // Upsample: 4 -> 3 -> 2 -> 1
                 gl.use_program(Some(pipe.up.program));
                 gl.uniform_1_i32(pipe.up.u_tex.as_ref(), 0);
-                gl.uniform_1_f32(pipe.up.u_offset.as_ref(), 2.0);
+                gl.uniform_1_f32(pipe.up.u_offset.as_ref(), blur_offset);
                 for pair in pyr.levels[1..].windows(2).rev() {
                     let (dst, src) = (&pair[0], &pair[1]);
                     gl.bind_framebuffer(glow::FRAMEBUFFER, Some(dst.fbo));
