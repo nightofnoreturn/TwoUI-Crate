@@ -274,11 +274,22 @@ impl ShowcaseApp {
         // Handle dropped image files onto the window.
         let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
         if let Some(file) = dropped.first() {
-            if let Some(path) = file.path() {
-                self.ambient
-                    .load_image_path(ui.ctx(), &path.display().to_string());
-            } else if let Some(bytes) = file.bytes() {
-                self.ambient.load_image_bytes(ui.ctx(), "dropped", &bytes);
+            let name = file
+                .path()
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("dropped")
+                .to_owned();
+            match file.bytes() {
+                Ok(bytes) if !bytes.is_empty() => {
+                    self.ambient.load_image_bytes(ui.ctx(), &name, &bytes);
+                }
+                _ => {
+                    let path_str = file.path().display().to_string();
+                    if !path_str.is_empty() {
+                        self.ambient.load_image_path(ui.ctx(), &path_str);
+                    }
+                }
             }
         }
 
@@ -447,10 +458,11 @@ impl ShowcaseApp {
 
         // Draggable orb anchor handles on stage.
         for idx in 0..self.ambient.custom_orbs.len() {
-            let orb = &self.ambient.custom_orbs[idx];
+            let orb_center = self.ambient.custom_orbs[idx].center;
+            let orb_color = self.ambient.custom_orbs[idx].color;
             let pos = Pos2::new(
-                stage_rect.min.x + orb.center.x * stage_rect.width(),
-                stage_rect.min.y + orb.center.y * stage_rect.height(),
+                stage_rect.min.x + orb_center.x * stage_rect.width(),
+                stage_rect.min.y + orb_center.y * stage_rect.height(),
             );
             let handle_rect = Rect::from_center_size(pos, vec2(26.0, 26.0));
             let resp = ui.interact(
@@ -477,7 +489,7 @@ impl ShowcaseApp {
                 Color32::from_rgba_unmultiplied(255, 255, 255, 160)
             };
             ui.painter()
-                .circle_filled(pos, if selected { 9.0 } else { 7.0 }, orb.color);
+                .circle_filled(pos, if selected { 9.0 } else { 7.0 }, orb_color);
             ui.painter()
                 .circle_stroke(pos, if selected { 11.5 } else { 9.5 }, Stroke::new(1.8, ring_color));
         }
