@@ -115,7 +115,7 @@ impl AmbientSandboxState {
                 palette,
             }));
         }
-        self.apply_active_source(ctx.style().visuals.dark_mode);
+        self.apply_active_source(ctx.global_style().visuals.dark_mode);
     }
 
     fn apply_active_source(&mut self, dark_mode: bool) {
@@ -181,7 +181,7 @@ impl AmbientSandboxState {
                     palette,
                 });
                 self.error_message = None;
-                self.apply_active_source(ctx.style().visuals.dark_mode);
+                self.apply_active_source(ctx.global_style().visuals.dark_mode);
             }
             Err(err) => {
                 self.error_message = Some(format!("Unsupported image ({name}): {err}"));

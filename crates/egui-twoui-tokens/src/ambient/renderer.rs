@@ -12,7 +12,7 @@ use egui::{
 use super::extractor::AmbientPalette;
 use super::harmonizer::{color32_to_hsb, hsb_to_color32};
 use crate::backdrop_blur::is_backdrop_blur_enabled;
-use crate::motion::animate_transition;
+use crate::motion::ease_sine_out_33;
 
 const MAX_ORBS: usize = 4;
 
@@ -240,7 +240,7 @@ impl AmbientBackdrop {
             return;
         }
 
-        let dark_mode = ctx.style().visuals.dark_mode;
+        let dark_mode = ctx.global_style().visuals.dark_mode;
 
         #[cfg(all(feature = "blur", not(target_arch = "wasm32")))]
         {
@@ -265,44 +265,54 @@ impl AmbientBackdrop {
             from: AmbientBackdrop,
             to: AmbientBackdrop,
             to_fp: u64,
-            nonce: u64,
+            started_at: Option<f64>,
         }
+
+        const DURATION_S: f64 = 0.24;
 
         let target_fp = self.fingerprint();
         let state_id = id.with("ambient_transition_state");
+        let now = ui.input(|i| i.time);
 
-        let (from, to, nonce) = ui.ctx().data_mut(|d| {
-            if let Some(existing) = d.get_temp_mut_or_insert_with(state_id, || TransitionState {
+        let (snapshot, animating) = ui.ctx().data_mut(|d| {
+            let state = d.get_temp_mut_or_insert_with(state_id, || TransitionState {
                 from: self.clone(),
                 to: self.clone(),
                 to_fp: target_fp,
-                nonce: 0,
-            }) as Option<&mut TransitionState>
-            {
-                if existing.to_fp != target_fp {
-                    existing.from = existing.to.clone();
-                    existing.to = self.clone();
-                    existing.to_fp = target_fp;
-                    existing.nonce = existing.nonce.wrapping_add(1);
+                started_at: None,
+            });
+
+            if state.to_fp != target_fp {
+                let cur = if let Some(start) = state.started_at {
+                    let raw_t = ((now - start) / DURATION_S).clamp(0.0, 1.0) as f32;
+                    Self::lerp(&state.from, &state.to, ease_sine_out_33(raw_t))
+                } else {
+                    state.to.clone()
+                };
+                state.from = cur;
+                state.to = self.clone();
+                state.to_fp = target_fp;
+                state.started_at = Some(now);
+            }
+
+            if let Some(start) = state.started_at {
+                let raw_t = ((now - start) / DURATION_S).clamp(0.0, 1.0) as f32;
+                let eased = ease_sine_out_33(raw_t);
+                if raw_t >= 1.0 {
+                    state.started_at = None;
+                    (state.to.clone(), false)
+                } else {
+                    (Self::lerp(&state.from, &state.to, eased), true)
                 }
-                (existing.from.clone(), existing.to.clone(), existing.nonce)
             } else {
-                (self.clone(), self.clone(), 0)
+                (state.to.clone(), false)
             }
         });
 
-        let anim_id = id.with(("ambient_fade_progress", nonce));
-        let t = if nonce == 0 {
-            1.0
-        } else {
-            animate_transition(ui.ctx(), anim_id, true, 0.24)
-        };
-
-        if (t - 1.0).abs() < 0.002 {
-            to.paint(ui, rect, rounding);
-        } else {
-            Self::lerp(&from, &to, t).paint(ui, rect, rounding);
+        if animating {
+            ui.ctx().request_repaint();
         }
+        snapshot.paint(ui, rect, rounding);
     }
 }
 
@@ -338,6 +348,7 @@ pub fn paint_card_aura(
 ///
 /// Features crisp press bloom, subtle pointer hover rim, and a `380ms` phosphor afterglow decay
 /// on release without idle repaint overhead.
+#[allow(clippy::too_many_arguments)]
 pub fn paint_reactive_halo(
     painter: &Painter,
     ctx: &Context,
@@ -365,11 +376,11 @@ pub fn paint_reactive_halo(
         return;
     }
 
-    let dark_mode = ctx.style().visuals.dark_mode;
+    let dark_mode = ctx.global_style().visuals.dark_mode;
     let base_alpha = if dark_mode { 1.0 } else { 0.72 };
 
     // Layered soft outer Gaussian-style bloom rings.
-    let layers = [(14.0, 0.045), (9.0, 0.085), (4.5, 0.15), (1.5, 0.24)];
+    let layers: [(f32, f32); 4] = [(14.0, 0.045), (9.0, 0.085), (4.5, 0.15), (1.5, 0.24)];
     for (expand, weight) in layers {
         let alpha = ((bloom * weight * base_alpha) * 255.0).round().clamp(0.0, 255.0) as u8;
         if alpha > 0 {
@@ -439,7 +450,7 @@ fn paint_mesh_fallback(
 ) {
     let clipped = painter.with_clip_rect(rect);
     let ref_dim = rect.width().max(rect.height()).max(1.0);
-    let dark_mode = painter.ctx().style().visuals.dark_mode;
+    let dark_mode = painter.ctx().global_style().visuals.dark_mode;
 
     let corner_fade = |pos: Pos2| -> f32 {
         let min_r = f32::from(rounding.nw.max(rounding.ne).max(rounding.sw).max(rounding.se));
@@ -604,7 +615,7 @@ mod gl_backend {
             orb_rgb,
             orb_count: count as i32,
             dither_strength: backdrop.dither_strength,
-            dark_mode: if ctx.style().visuals.dark_mode { 1.0 } else { 0.0 },
+            dark_mode: if ctx.global_style().visuals.dark_mode { 1.0 } else { 0.0 },
         };
 
         let engine_id = Id::unique("twoui_ambient_gl_engine");
@@ -736,8 +747,7 @@ mod gl_backend {
             let ref_dim = (rx1 - rx0).max(ry1 - ry0).max(1.0);
             let mut geom_flat = [0.0f32; MAX_ORBS * 4];
             let mut color_flat = [0.0f32; MAX_ORBS * 4];
-            for i in 0..MAX_ORBS {
-                let n = params.orb_norm[i];
+            for (i, (n, rgb)) in params.orb_norm.iter().zip(params.orb_rgb.iter()).enumerate() {
                 let orb_x = rx0 + n[0] * (rx1 - rx0);
                 // Invert Y into GL bottom-left fragment space (`ry1` is the UI rect top).
                 let orb_y = ry1 - n[1] * (ry1 - ry0);
@@ -746,10 +756,10 @@ mod gl_backend {
                 geom_flat[i * 4 + 2] = (n[2] * ref_dim).max(4.0);
                 geom_flat[i * 4 + 3] = n[3];
 
-                color_flat[i * 4] = params.orb_rgb[i][0];
-                color_flat[i * 4 + 1] = params.orb_rgb[i][1];
-                color_flat[i * 4 + 2] = params.orb_rgb[i][2];
-                color_flat[i * 4 + 3] = params.orb_rgb[i][3];
+                color_flat[i * 4] = rgb[0];
+                color_flat[i * 4 + 1] = rgb[1];
+                color_flat[i * 4 + 2] = rgb[2];
+                color_flat[i * 4 + 3] = rgb[3];
             }
 
             unsafe {
