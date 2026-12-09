@@ -294,9 +294,9 @@ mod tests {
         assert_eq!(def_pal, AmbientPalette::default());
 
         let mut split_rgba = Vec::with_capacity(16 * 16 * 4);
-        for y in 0..16 {
+        for _y in 0..16 {
             for x in 0..16 {
-                let c = if (x + y * 0) < 10 {
+                let c = if x < 10 {
                     [225, 65, 85, 255]
                 } else {
                     [45, 130, 240, 255]

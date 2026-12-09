@@ -212,16 +212,6 @@ impl<'a> ResponsivePaneLayout<'a> {
     }
 }
 
-trait UiByRef {
-    fn by_ref(&mut self) -> &mut Ui;
-}
-
-impl UiByRef for Ui {
-    fn by_ref(&mut self) -> &mut Ui {
-        self
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::compute_pane_widths;
