@@ -294,6 +294,11 @@ impl ShowcaseApp {
         }
 
         SectionHeader::new("Wallpaper Palette").show(ui);
+        let mut clicked_builtin: Option<BuiltinWallpaper> = None;
+        let mut trigger_reset = false;
+        let mut trigger_apply = false;
+        let mut applied_accent_choice = Color32::TRANSPARENT;
+
         CardSection::new()
             .inner_margin(Margin::symmetric(18, 14))
             .show(ui, |ui| {
@@ -302,25 +307,30 @@ impl ShowcaseApp {
                 // Wallpaper selector thumbnails (built-in + optional loaded file).
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
-                    for (idx, kind) in BuiltinWallpaper::ALL.iter().enumerate() {
-                        let is_selected = self.ambient.custom_loaded.is_none()
-                            && self.ambient.selected_builtin == *kind;
-                        if let Some(Some(cached)) = self.ambient.builtins.get(idx) {
-                            let tex_id = cached.texture.id();
-                            let label = cached.label.clone();
-                            if wallpaper_tile(ui, tex_id, &label, is_selected).clicked() {
-                                self.ambient.custom_loaded = None;
-                                self.ambient.selected_builtin = *kind;
-                                self.ambient.error_message = None;
-                                self.ambient.apply_active_source(dark_mode);
-                            }
+                    let custom_active = self.ambient.custom_loaded.is_some();
+                    let tiles: Vec<(BuiltinWallpaper, egui::TextureId, String, bool)> =
+                        BuiltinWallpaper::ALL
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(idx, &kind)| {
+                                self.ambient.builtins.get(idx).and_then(|o| o.as_ref()).map(|c| {
+                                    (
+                                        kind,
+                                        c.texture.id(),
+                                        c.label.clone(),
+                                        !custom_active && self.ambient.selected_builtin == kind,
+                                    )
+                                })
+                            })
+                            .collect();
+                    for (kind, tex_id, label, is_selected) in tiles {
+                        if wallpaper_tile(ui, tex_id, &label, is_selected).clicked() {
+                            clicked_builtin = Some(kind);
                         }
                     }
 
                     if let Some(custom) = &self.ambient.custom_loaded {
-                        let tex_id = custom.texture.id();
-                        let label = custom.label.clone();
-                        let _ = wallpaper_tile(ui, tex_id, &label, true);
+                        let _ = wallpaper_tile(ui, custom.texture.id(), &custom.label, true);
                     }
                 });
 
@@ -354,7 +364,7 @@ impl ShowcaseApp {
                 let theme = theme_from_ui(ui);
                 let muted = theme.palette.text_muted;
                 let ap = &self.ambient.active_palette;
-                let applied_accent = if self.ambient.harmonize_enabled {
+                applied_accent_choice = if self.ambient.harmonize_enabled {
                     ap.accent_color(dark_mode)
                 } else {
                     ap.seed
@@ -374,18 +384,31 @@ impl ShowcaseApp {
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.add(TwoUiButton::outline("Reset")).clicked() {
-                            self.custom_accent = ACCENT_PRESETS[self.accent_index].1;
-                            self.sync_theme(ui.ctx());
-                            self.toast.show_message(ui.ctx(), "Restored default accent", 1.5);
+                            trigger_reset = true;
                         }
                         if ui.add(TwoUiButton::primary("Apply to App")).clicked() {
-                            self.custom_accent = applied_accent;
-                            self.sync_theme(ui.ctx());
-                            self.toast.show_message(ui.ctx(), "Applied wallpaper accent", 1.5);
+                            trigger_apply = true;
                         }
                     });
                 });
             });
+
+        if let Some(kind) = clicked_builtin {
+            self.ambient.custom_loaded = None;
+            self.ambient.selected_builtin = kind;
+            self.ambient.error_message = None;
+            self.ambient.apply_active_source(dark_mode);
+        }
+        if trigger_reset {
+            self.custom_accent = ACCENT_PRESETS[self.accent_index].1;
+            self.sync_theme(ui.ctx());
+            self.toast.show_message(ui.ctx(), "Restored default accent", 1.5);
+        }
+        if trigger_apply {
+            self.custom_accent = applied_accent_choice;
+            self.sync_theme(ui.ctx());
+            self.toast.show_message(ui.ctx(), "Applied wallpaper accent", 1.5);
+        }
 
         SectionHeader::new("Stage").show(ui);
         let prev_tab = self.ambient.stage_tab;
