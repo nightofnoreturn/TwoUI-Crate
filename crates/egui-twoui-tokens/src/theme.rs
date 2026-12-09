@@ -109,6 +109,12 @@ impl TwoUiTheme {
         self
     }
 
+    /// Overrides the primary accent color using perceptual HSB harmonization and polarity tuning.
+    pub fn with_harmonized_accent(mut self, seed: Color32) -> Self {
+        self.palette = self.palette.with_harmonized_accent(seed);
+        self
+    }
+
     /// Enables subtle background fills on borderless/text buttons for desktop accessibility.
     pub fn with_show_button_shapes(mut self, enabled: bool) -> Self {
         self.show_button_shapes = enabled;

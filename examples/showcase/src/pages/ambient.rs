@@ -1,557 +1,922 @@
-//! Interactive Ambient showcase page (Aura, Backdrop, Image Extraction, and Reactive Halo).
+//! Interactive Ambient Lighting Engine & Wallpaper Extraction sandbox page.
+
+use std::path::Path;
 
 use egui::{
-    pos2, vec2, Align, Align2, Color32, ColorImage, CornerRadius, CursorIcon, Frame, Id, Layout,
-    Margin, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2,
+    Align, Color32, ColorImage, CornerRadius, Id, Layout, Margin, Pos2, Rect, RichText, Sense,
+    Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, vec2,
 };
 use egui_twoui::prelude::*;
 
-use crate::app::ShowcaseApp;
+use crate::{app::ShowcaseApp, data::ACCENT_PRESETS};
 
-const AURA_SEEDS: [(&str, Color32); 5] = [
-    ("Blue", Color32::from_rgb(0x38, 0x7A, 0xFF)),
-    ("Teal", Color32::from_rgb(0x11, 0xA8, 0x5F)),
-    ("Violet", Color32::from_rgb(0x7C, 0x5C, 0xFF)),
-    ("Coral", Color32::from_rgb(0xE1, 0x4B, 0x6E)),
-    // Raw neon yellow input demonstrates automatic 4-band HSB perceptual nudging.
-    ("Amber", Color32::from_rgb(0xFF, 0xEA, 0x00)),
-];
-
-#[derive(Clone, Copy)]
-struct ArtworkSpec {
-    title: &'static str,
-    artist: &'static str,
-    c0: Color32,
-    c1: Color32,
-    c2: Color32,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BuiltinWallpaper {
+    Aurora,
+    Sunset,
+    Botanical,
+    Glacier,
+    CitrusTest,
 }
 
-const ARTWORKS: [ArtworkSpec; 3] = [
-    ArtworkSpec {
-        title: "Nocturne",
-        artist: "M. Ito",
-        c0: Color32::from_rgb(0x5B, 0x24, 0x3A),
-        c1: Color32::from_rgb(0x9E, 0x3E, 0x68),
-        c2: Color32::from_rgb(0x28, 0x16, 0x2A),
-    },
-    ArtworkSpec {
-        title: "Deep Current",
-        artist: "N. Park",
-        c0: Color32::from_rgb(0x0E, 0x4A, 0x7A),
-        c1: Color32::from_rgb(0x1B, 0x8C, 0x8F),
-        c2: Color32::from_rgb(0x10, 0x22, 0x46),
-    },
-    ArtworkSpec {
-        title: "Afterglow",
-        artist: "S. Verma",
-        c0: Color32::from_rgb(0x8E, 0x39, 0x1B),
-        c1: Color32::from_rgb(0xC9, 0x5E, 0x32),
-        c2: Color32::from_rgb(0x3A, 0x19, 0x2C),
-    },
-];
+impl BuiltinWallpaper {
+    const ALL: [Self; 5] = [
+        Self::Aurora,
+        Self::Sunset,
+        Self::Botanical,
+        Self::Glacier,
+        Self::CitrusTest,
+    ];
 
-fn make_artwork_image(spec: ArtworkSpec) -> ColorImage {
-    const N: usize = 64;
-    let mut rgba = Vec::with_capacity(N * N * 4);
-    for y in 0..N {
-        let fy = y as f32 / (N - 1) as f32;
-        for x in 0..N {
-            let fx = x as f32 / (N - 1) as f32;
-            let wave = ((fx * 3.8 + fy * 2.4).sin() * 0.5 + 0.5) * 0.75;
-            let radial = 1.0 - (((fx - 0.38).hypot(fy - 0.35)) * 1.15).clamp(0.0, 1.0);
-            let base = spec.c2.lerp_to_gamma(spec.c0, (fy * 0.8 + fx * 0.2).clamp(0.0, 1.0));
-            let col = base.lerp_to_gamma(spec.c1, (wave * 0.45 + radial * 0.55).clamp(0.0, 1.0));
-            rgba.extend_from_slice(&[col.r(), col.g(), col.b(), col.a()]);
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Aurora => "Aurora",
+            Self::Sunset => "Sunset",
+            Self::Botanical => "Botanical",
+            Self::Glacier => "Glacier",
+            Self::CitrusTest => "Glare Guard",
         }
     }
-    ColorImage::from_rgba_unmultiplied([N, N], &rgba)
 }
 
-fn cached_artwork(ctx: &egui::Context, idx: usize) -> (TextureHandle, AmbientPalette) {
-    let key = Id::unique(("twoui_showcase_art", idx));
-    if let Some(pair) = ctx.data(|d| d.get_temp::<(TextureHandle, AmbientPalette)>(key)) {
-        return pair;
-    }
-    let spec = ARTWORKS[idx.min(ARTWORKS.len() - 1)];
-    let img = make_artwork_image(spec);
-    let pal = AmbientPalette::from_image(&img);
-    let tex = ctx.load_texture(format!("ambient_art_{idx}"), img, TextureOptions::LINEAR);
-    let pair = (tex, pal);
-    ctx.data_mut(|d| d.insert_temp(key, pair.clone()));
-    pair
+struct CachedWallpaper {
+    label: String,
+    texture: TextureHandle,
+    palette: AmbientPalette,
 }
 
-impl ShowcaseApp {
-    pub(crate) fn render_ambient_page(&mut self, ui: &mut Ui) {
-        let theme = theme_from_ui(ui);
-        let p = &theme.palette;
-        let dark = theme.mode.is_dark();
+pub(crate) struct AmbientSandboxState {
+    pub(crate) stage_tab: usize, // 0: Orbs, 1: Top Wash, 2: Card Aura, 3: Key Halo
+    pub(crate) selected_builtin: BuiltinWallpaper,
+    pub(crate) custom_loaded: Option<CachedWallpaper>,
+    pub(crate) builtins: Vec<Option<CachedWallpaper>>,
+    pub(crate) path_input: String,
+    pub(crate) error_message: Option<String>,
 
-        // 1. CardAura + 4-band HSB harmonizer
-        SectionHeader::new("Aura").show(ui);
-        let seed = AURA_SEEDS[self.ambient_aura_idx.min(AURA_SEEDS.len() - 1)].1;
-        let harmonized = harmonize_primary_color(seed);
-        let aura = CardAura::new(harmonized).bleed(26.0);
+    // Editable backdrop state derived from active palette & preset
+    pub(crate) custom_orbs: Vec<AmbientOrb>,
+    pub(crate) selected_orb_idx: usize,
+    pub(crate) intensity: f32,
+    pub(crate) specular_sheen: f32,
+    pub(crate) radius_scale: f32,
+    pub(crate) harmonize_enabled: bool,
+    pub(crate) active_palette: AmbientPalette,
 
-        let avail_w = ui.available_width().max(240.0);
-        let card_size = vec2(avail_w, 152.0);
-        let (card_rect, _) = ui.allocate_exact_size(card_size, Sense::hover());
-        let card_r = CornerRadius::same(24);
-        let icon_center = pos2(card_rect.center().x, card_rect.top() + 54.0);
-        let aura = aura.icon_center(icon_center);
+    // Functional Key Halo mini-calculator state
+    pub(crate) calc_display: String,
+    pub(crate) calc_accum: f64,
+    pub(crate) calc_pending_op: Option<char>,
+    pub(crate) calc_fresh_entry: bool,
+}
 
-        if ui.is_rect_visible(card_rect) {
-            aura.paint_behind(ui, card_rect, card_r);
-            ui.painter().rect_filled(card_rect, card_r, p.surface);
-            aura.paint_overlay(ui, card_rect, card_r);
-
-            TwoUiIcon::Star.filled().paint(
-                ui,
-                Rect::from_center_size(icon_center, Vec2::splat(36.0)),
-                harmonized,
-            );
-
-            let title_g = ui.painter().layout_no_wrap(
-                AURA_SEEDS[self.ambient_aura_idx.min(AURA_SEEDS.len() - 1)]
-                    .0
-                    .to_owned(),
-                font_id(ui, 18.0, TwoUiFontWeight::SemiBold),
-                p.text_primary,
-            );
-            ui.painter().galley(
-                pos2(card_rect.center().x - title_g.size().x * 0.5, card_rect.bottom() - 46.0),
-                title_g,
-                p.text_primary,
-            );
+impl Default for AmbientSandboxState {
+    fn default() -> Self {
+        let seed_palette = AmbientPalette::from_seed(Color32::from_rgb(56, 122, 255));
+        let default_backdrop = AmbientBackdrop::from_palette(&seed_palette, AmbientPreset::DualOrbs, true);
+        Self {
+            stage_tab: 0,
+            selected_builtin: BuiltinWallpaper::Aurora,
+            custom_loaded: None,
+            builtins: Vec::new(),
+            path_input: String::new(),
+            error_message: None,
+            custom_orbs: default_backdrop.orbs,
+            selected_orb_idx: 0,
+            intensity: 1.0,
+            specular_sheen: 0.18,
+            radius_scale: 1.0,
+            harmonize_enabled: true,
+            active_palette: seed_palette,
+            calc_display: String::from("0"),
+            calc_accum: 0.0,
+            calc_pending_op: None,
+            calc_fresh_entry: true,
         }
+    }
+}
 
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            for (idx, (name, raw_col)) in AURA_SEEDS.iter().enumerate() {
-                let col = harmonize_primary_color(*raw_col);
-                let (dot_r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
-                let resp = resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(*name);
-                if resp.clicked() {
-                    self.ambient_aura_idx = idx;
-                }
-                if ui.is_rect_visible(dot_r) {
-                    ui.painter().circle_filled(dot_r.center(), 10.5, col);
-                    if self.ambient_aura_idx == idx {
-                        ui.painter().circle_stroke(
-                            dot_r.center(),
-                            13.0,
-                            Stroke::new(2.0, p.text_primary),
-                        );
-                    }
-                }
-            }
-        });
+impl AmbientSandboxState {
+    fn ensure_builtins(&mut self, ctx: &egui::Context) {
+        if self.builtins.len() == BuiltinWallpaper::ALL.len() {
+            return;
+        }
+        self.builtins.clear();
+        for kind in BuiltinWallpaper::ALL {
+            let img = generate_procedural_wallpaper(kind, 128, 84);
+            let palette = AmbientPalette::from_image(&img);
+            let texture = ctx.load_texture(
+                format!("twoui_amb_wp_{:?}", kind),
+                img,
+                TextureOptions::LINEAR,
+            );
+            self.builtins.push(Some(CachedWallpaper {
+                label: kind.label().to_owned(),
+                texture,
+                palette,
+            }));
+        }
+        self.apply_active_source(ctx.style().visuals.dark_mode);
+    }
 
-        ui.add_space(16.0);
-
-        // 2. Full-Surface AmbientBackdrop scenes
-        SectionHeader::new("Backdrop").show(ui);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 14.0;
-            SubTabBar::new(
-                "amb_scene_tabs",
-                &["Timer", "Mood", "Music"],
-                &mut self.ambient_scene_tab,
-            )
-            .show(ui);
-            ui.twoui_checkbox(&mut self.ambient_drift, "Drift");
-        });
-        ui.add_space(10.0);
-
-        let stage_w = ui.available_width().max(260.0);
-        let stage_h = 264.0_f32;
-        let (stage_rect, _) = ui.allocate_exact_size(vec2(stage_w, stage_h), Sense::hover());
-        let stage_r = CornerRadius::same(26);
-        let canvas_base = if dark {
-            Color32::from_rgb(0x03, 0x03, 0x05)
+    fn apply_active_source(&mut self, dark_mode: bool) {
+        let palette = if let Some(custom) = &self.custom_loaded {
+            custom.palette.clone()
         } else {
-            Color32::from_rgb(0xF6, 0xF7, 0xFA)
+            let idx = BuiltinWallpaper::ALL
+                .iter()
+                .position(|&k| k == self.selected_builtin)
+                .unwrap_or(0);
+            self.builtins
+                .get(idx)
+                .and_then(|o| o.as_ref())
+                .map(|c| c.palette.clone())
+                .unwrap_or_default()
         };
-        ui.painter().rect_filled(stage_rect, stage_r, canvas_base);
-
-        let mut stage_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(stage_rect)
-                .layout(Layout::top_down(Align::Center)),
-        );
-        stage_ui.set_clip_rect(stage_rect);
-
-        match self.ambient_scene_tab {
-            0 => {
-                let pal = AmbientPalette::from_colors(
-                    Color32::from_rgb(0x7C, 0x5C, 0xFF),
-                    Color32::from_rgb(0x2F, 0x58, 0xFF),
-                );
-                let mut bg = AmbientBackdrop::orbs(pal).corner_radius(stage_r);
-                if self.ambient_drift {
-                    bg = bg.drift(0.45, 0.055);
-                }
-                bg.paint(&stage_ui, stage_rect);
-
-                stage_ui.add_space(56.0);
-                stage_ui.label(
-                    RichText::new("00 : 03 : 00")
-                        .font(font_id(&stage_ui, 38.0, TwoUiFontWeight::Display))
-                        .color(p.text_primary),
-                );
-                stage_ui.add_space(28.0);
-                stage_ui.add(
-                    TwoUiButton::primary("Start")
-                        .min_size(vec2(108.0, 44.0))
-                        .corner_radius(22),
-                );
-            }
-            1 => {
-                let pal = AmbientPalette::from_colors(
-                    Color32::from_rgb(0xE6, 0x7E, 0x22),
-                    Color32::from_rgb(0x11, 0xA8, 0x5F),
-                );
-                let mut bg = AmbientBackdrop::top_wash(pal).corner_radius(stage_r);
-                if self.ambient_drift {
-                    bg = bg.drift(0.35, 0.045);
-                }
-                bg.paint(&stage_ui, stage_rect);
-
-                stage_ui.add_space(28.0);
-                stage_ui.horizontal(|ui| {
-                    let row_w = 244.0_f32;
-                    let pad = ((ui.available_width() - row_w) * 0.5).max(0.0);
-                    ui.add_space(pad);
-                    ui.spacing_mut().item_spacing.x = 16.0;
-                    for (title, val, ring_col) in [
-                        ("Energy", "78%", harmonize_primary_color(Color32::from_rgb(0x27, 0xAE, 0x60))),
-                        ("Sleep", "41", harmonize_primary_color(Color32::from_rgb(0xE6, 0x5B, 0x17))),
-                    ] {
-                        let (cr, _) = ui.allocate_exact_size(vec2(114.0, 148.0), Sense::hover());
-                        ui.painter().rect_filled(
-                            cr,
-                            CornerRadius::same(22),
-                            p.surface.gamma_multiply(0.82),
-                        );
-                        let rc = pos2(cr.center().x, cr.center().y + 10.0);
-                        ui.painter().circle_stroke(
-                            rc,
-                            30.0,
-                            Stroke::new(5.5, p.progress_track),
-                        );
-                        ui.painter().circle_stroke(rc, 30.0, Stroke::new(5.5, ring_col));
-                        ui.painter().text(
-                            pos2(cr.left() + 14.0, cr.top() + 14.0),
-                            Align2::LEFT_TOP,
-                            title,
-                            font_id(ui, 13.0, TwoUiFontWeight::Medium),
-                            p.text_secondary,
-                        );
-                        ui.painter().text(
-                            rc,
-                            Align2::CENTER_CENTER,
-                            val,
-                            font_id(ui, 18.0, TwoUiFontWeight::SemiBold),
-                            p.text_primary,
-                        );
-                    }
-                });
-            }
-            _ => {
-                let (tex, target_pal) = cached_artwork(ui.ctx(), self.ambient_music_idx);
-                let pal = AmbientPalette::animate(
-                    ui.ctx(),
-                    Id::unique("twoui_showcase_music_pal"),
-                    target_pal,
-                    0.45,
-                );
-                let mut bg = AmbientBackdrop::artwork(pal).corner_radius(stage_r);
-                if self.ambient_drift {
-                    bg = bg.drift(0.35, 0.05);
-                }
-                bg.paint(&stage_ui, stage_rect);
-
-                let spec = ARTWORKS[self.ambient_music_idx.min(ARTWORKS.len() - 1)];
-                stage_ui.add_space(22.0);
-                stage_ui.horizontal(|ui| {
-                    let row_w = 248.0_f32;
-                    let pad = ((ui.available_width() - row_w) * 0.5).max(0.0);
-                    ui.add_space(pad);
-                    ui.spacing_mut().item_spacing.x = 14.0;
-                    for idx in 0..ARTWORKS.len() {
-                        let (t_thumb, _) = cached_artwork(ui.ctx(), idx);
-                        let sz = if idx == self.ambient_music_idx { 84.0 } else { 68.0 };
-                        let (tr, resp) = ui.allocate_exact_size(vec2(sz, sz), Sense::click());
-                        let resp = resp
-                            .on_hover_cursor(CursorIcon::PointingHand)
-                            .on_hover_text(ARTWORKS[idx].title);
-                        if resp.clicked() {
-                            self.ambient_music_idx = idx;
-                        }
-                        ui.painter().image(
-                            t_thumb.id(),
-                            tr,
-                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                            Color32::WHITE,
-                        );
-                        if idx == self.ambient_music_idx {
-                            ui.painter().rect_stroke(
-                                tr,
-                                CornerRadius::same(12),
-                                Stroke::new(2.0, pal.primary),
-                                StrokeKind::Inside,
-                            );
-                        }
-                    }
-                });
-
-                stage_ui.add_space(12.0);
-                stage_ui.label(
-                    RichText::new(spec.title)
-                        .font(font_id(&stage_ui, 17.0, TwoUiFontWeight::SemiBold))
-                        .color(p.text_primary),
-                );
-                stage_ui.label(
-                    RichText::new(spec.artist)
-                        .font(font_id(&stage_ui, 13.0, TwoUiFontWeight::Regular))
-                        .color(p.text_secondary),
-                );
-                stage_ui.add_space(8.0);
-                stage_ui.horizontal(|ui| {
-                    let row_w = 132.0_f32;
-                    let pad = ((ui.available_width() - row_w) * 0.5).max(0.0);
-                    ui.add_space(pad);
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    if ui
-                        .add(
-                            TwoUiIconButton::new(TwoUiIcon::Back)
-                                .size(36.0)
-                                .icon_size(18.0),
-                        )
-                        .clicked()
-                    {
-                        self.ambient_music_idx = (self.ambient_music_idx + ARTWORKS.len() - 1) % ARTWORKS.len();
-                    }
-                    let play_icon = if self.ambient_playing {
-                        TwoUiIcon::ControlPause
-                    } else {
-                        TwoUiIcon::ControlPlay
-                    };
-                    if ui
-                        .add(
-                            TwoUiIconButton::new(play_icon)
-                                .size(38.0)
-                                .icon_size(20.0)
-                                .fill(p.primary)
-                                .tint(p.on_primary),
-                        )
-                        .clicked()
-                    {
-                        self.ambient_playing = !self.ambient_playing;
-                    }
-                    if ui
-                        .add(
-                            TwoUiIconButton::new(TwoUiIcon::ChevronRight)
-                                .size(36.0)
-                                .icon_size(18.0),
-                        )
-                        .clicked()
-                    {
-                        self.ambient_music_idx = (self.ambient_music_idx + 1) % ARTWORKS.len();
-                    }
-                });
-                let _ = tex;
-            }
-        }
-
-        ui.add_space(18.0);
-
-        // 3. ReactiveHalo Calculator Keypad
-        SectionHeader::new("Reactive Halo").show(ui);
-        let pad_bg = if dark {
-            Color32::from_rgb(0x05, 0x05, 0x07)
-        } else {
-            p.surface
-        };
-        Frame::NONE
-            .fill(pad_bg)
-            .corner_radius(CornerRadius::same(26))
-            .inner_margin(Margin::symmetric(20, 18))
-            .show(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    let disp_w = 248.0_f32;
-                    let (dr, _) = ui.allocate_exact_size(vec2(disp_w, 42.0), Sense::hover());
-                    ui.painter().text(
-                        pos2(dr.right() - 8.0, dr.center().y),
-                        Align2::RIGHT_CENTER,
-                        &self.calc_display,
-                        font_id(ui, 30.0, TwoUiFontWeight::Display),
-                        p.text_primary,
-                    );
-                    ui.add_space(10.0);
-
-                    let digit_glow = harmonize_primary_color(Color32::from_rgb(0x14, 0xB8, 0x9A));
-                    let clear_glow = p.functional_red;
-                    let op_glow = harmonize_primary_color(Color32::from_rgb(0x2E, 0xCC, 0x71));
-
-                    let rows = [
-                        [("C", true, clear_glow), ("<", false, clear_glow), ("%", false, op_glow), ("/", false, op_glow)],
-                        [("7", false, digit_glow), ("8", false, digit_glow), ("9", false, digit_glow), ("*", false, op_glow)],
-                        [("4", false, digit_glow), ("5", false, digit_glow), ("6", false, digit_glow), ("-", false, op_glow)],
-                        [("1", false, digit_glow), ("2", false, digit_glow), ("3", false, digit_glow), ("+", false, op_glow)],
-                        [("+/-", false, digit_glow), ("0", false, digit_glow), (".", false, digit_glow), ("=", true, op_glow)],
-                    ];
-
-                    for row in rows {
-                        ui.horizontal(|ui| {
-                            let row_w = 4.0 * 54.0 + 3.0 * 10.0;
-                            let pad = ((ui.available_width() - row_w) * 0.5).max(0.0);
-                            ui.add_space(pad);
-                            ui.spacing_mut().item_spacing.x = 10.0;
-
-                            for (lbl, accent_fill, halo_col) in row {
-                                let (kr, resp) =
-                                    ui.allocate_exact_size(vec2(54.0, 54.0), Sense::click());
-                                let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-                                let rr = CornerRadius::same(27);
-
-                                if ui.is_rect_visible(kr) {
-                                    let bg = if accent_fill && lbl == "=" {
-                                        halo_col
-                                    } else {
-                                        p.surface_container
-                                    };
-                                    ui.painter().rect_filled(kr, rr, bg);
-                                    ReactiveHalo::new(halo_col)
-                                        .spread(15.0)
-                                        .proximity_radius(92.0)
-                                        .paint(ui, kr, rr, &resp);
-
-                                    let fg = if accent_fill && lbl == "=" {
-                                        p.on_primary
-                                    } else if lbl == "C" || lbl == "<" {
-                                        clear_glow
-                                    } else if matches!(lbl, "/" | "*" | "-" | "+" | "%") {
-                                        op_glow
-                                    } else {
-                                        p.text_primary
-                                    };
-                                    ui.painter().text(
-                                        kr.center(),
-                                        Align2::CENTER_CENTER,
-                                        lbl,
-                                        font_id(ui, 20.0, TwoUiFontWeight::Medium),
-                                        fg,
-                                    );
-                                }
-
-                                if resp.clicked() {
-                                    self.apply_calc_key(lbl);
-                                }
-                            }
-                        });
-                        ui.add_space(10.0);
-                    }
-                });
-            });
-
-        ui.add_space(24.0);
+        self.active_palette = palette;
+        self.sync_preset_orbs(dark_mode);
     }
 
-    fn apply_calc_key(&mut self, key: &str) {
+    fn sync_preset_orbs(&mut self, dark_mode: bool) {
+        let preset = match self.stage_tab {
+            1 => AmbientPreset::TopWash,
+            2 => AmbientPreset::CardAura,
+            _ => AmbientPreset::DualOrbs,
+        };
+        let effective_palette = if self.harmonize_enabled {
+            self.active_palette.clone()
+        } else {
+            raw_unharmonized_palette(&self.active_palette)
+        };
+        let bd = AmbientBackdrop::from_palette(&effective_palette, preset, dark_mode);
+        self.custom_orbs = bd.orbs;
+        self.selected_orb_idx = self.selected_orb_idx.min(self.custom_orbs.len().saturating_sub(1));
+    }
+
+    fn load_image_bytes(&mut self, ctx: &egui::Context, name: &str, bytes: &[u8]) {
+        match image::load_from_memory(bytes) {
+            Ok(dyn_img) => {
+                let rgba_img = dyn_img.to_rgba8();
+                let (w, h) = rgba_img.dimensions();
+                if w == 0 || h == 0 {
+                    self.error_message = Some(format!("Empty image: {name}"));
+                    return;
+                }
+                let color_img = ColorImage::from_rgba_unmultiplied(
+                    [w as usize, h as usize],
+                    rgba_img.as_raw(),
+                );
+                let palette = AmbientPalette::from_image(&color_img);
+                let preview = dyn_img
+                    .resize_to_fill(160, 104, image::imageops::FilterType::Triangle)
+                    .to_rgba8();
+                let (pw, ph) = preview.dimensions();
+                let tex_img = ColorImage::from_rgba_unmultiplied(
+                    [pw as usize, ph as usize],
+                    preview.as_raw(),
+                );
+                let texture = ctx.load_texture("twoui_amb_custom_wp", tex_img, TextureOptions::LINEAR);
+                self.custom_loaded = Some(CachedWallpaper {
+                    label: name.to_owned(),
+                    texture,
+                    palette,
+                });
+                self.error_message = None;
+                self.apply_active_source(ctx.style().visuals.dark_mode);
+            }
+            Err(err) => {
+                self.error_message = Some(format!("Unsupported image ({name}): {err}"));
+            }
+        }
+    }
+
+    fn load_image_path(&mut self, ctx: &egui::Context, raw_path: &str) {
+        let trimmed = raw_path.trim().trim_matches('"');
+        if trimmed.is_empty() {
+            self.error_message = Some("Enter an image path or drop a file".to_owned());
+            return;
+        }
+        let path = Path::new(trimmed);
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("wallpaper");
+                self.load_image_bytes(ctx, name, &bytes);
+            }
+            Err(err) => {
+                self.error_message = Some(format!("Cannot read file: {err}"));
+            }
+        }
+    }
+
+    fn press_calc_key(&mut self, key: &str) {
         match key {
             "C" => {
-                self.calc_display = "0".to_owned();
-                self.calc_acc = None;
-                self.calc_op = None;
-                self.calc_reset_next = false;
+                self.calc_display = String::from("0");
+                self.calc_accum = 0.0;
+                self.calc_pending_op = None;
+                self.calc_fresh_entry = true;
             }
-            "<" => {
-                if !self.calc_reset_next {
+            "<-" => {
+                if self.calc_fresh_entry || self.calc_display.len() <= 1 {
+                    self.calc_display = String::from("0");
+                    self.calc_fresh_entry = true;
+                } else {
                     self.calc_display.pop();
-                    if self.calc_display.is_empty() || self.calc_display == "-" {
-                        self.calc_display = "0".to_owned();
-                    }
                 }
             }
-            "+/-" => {
-                if self.calc_display != "0" {
-                    if self.calc_display.starts_with('-') {
-                        self.calc_display.remove(0);
-                    } else {
-                        self.calc_display.insert(0, '-');
-                    }
+            "+" | "-" | "*" | "/" => {
+                let val: f64 = self.calc_display.parse().unwrap_or(0.0);
+                if let Some(op) = self.calc_pending_op {
+                    self.calc_accum = eval_calc(self.calc_accum, op, val);
+                    self.calc_display = format_calc(self.calc_accum);
+                } else {
+                    self.calc_accum = val;
                 }
+                self.calc_pending_op = key.chars().next();
+                self.calc_fresh_entry = true;
             }
-            "%" => {
-                if let Ok(v) = self.calc_display.parse::<f64>() {
-                    self.calc_display = format_calc(v * 0.01);
+            "=" => {
+                let val: f64 = self.calc_display.parse().unwrap_or(0.0);
+                if let Some(op) = self.calc_pending_op.take() {
+                    let result = eval_calc(self.calc_accum, op, val);
+                    self.calc_accum = result;
+                    self.calc_display = format_calc(result);
                 }
+                self.calc_fresh_entry = true;
             }
             "." => {
-                if self.calc_reset_next {
-                    self.calc_display = "0.".to_owned();
-                    self.calc_reset_next = false;
+                if self.calc_fresh_entry {
+                    self.calc_display = String::from("0.");
+                    self.calc_fresh_entry = false;
                 } else if !self.calc_display.contains('.') {
                     self.calc_display.push('.');
                 }
             }
-            "/" | "*" | "-" | "+" => {
-                let cur = self.calc_display.parse::<f64>().unwrap_or(0.0);
-                if let (Some(acc), Some(op)) = (self.calc_acc, self.calc_op) {
-                    if !self.calc_reset_next {
-                        let res = eval_calc(acc, cur, op);
-                        self.calc_display = format_calc(res);
-                        self.calc_acc = Some(res);
-                    }
-                } else {
-                    self.calc_acc = Some(cur);
-                }
-                self.calc_op = key.chars().next();
-                self.calc_reset_next = true;
-            }
-            "=" => {
-                let cur = self.calc_display.parse::<f64>().unwrap_or(0.0);
-                if let (Some(acc), Some(op)) = (self.calc_acc, self.calc_op) {
-                    let res = eval_calc(acc, cur, op);
-                    self.calc_display = format_calc(res);
-                }
-                self.calc_acc = None;
-                self.calc_op = None;
-                self.calc_reset_next = true;
-            }
-            d => {
-                if self.calc_reset_next || self.calc_display == "0" {
-                    self.calc_display = d.to_owned();
-                    self.calc_reset_next = false;
+            digit => {
+                if self.calc_fresh_entry || self.calc_display == "0" {
+                    self.calc_display = digit.to_owned();
+                    self.calc_fresh_entry = false;
                 } else if self.calc_display.len() < 12 {
-                    self.calc_display.push_str(d);
+                    self.calc_display.push_str(digit);
                 }
             }
         }
     }
 }
 
-fn eval_calc(a: f64, b: f64, op: char) -> f64 {
-    match op {
-        '+' => a + b,
-        '-' => a - b,
-        '*' => a * b,
-        '/' => if b.abs() > 1e-12 { a / b } else { 0.0 },
-        _ => b,
+impl ShowcaseApp {
+    pub(crate) fn render_ambient_page(&mut self, ui: &mut Ui) {
+        let dark_mode = ui.style().visuals.dark_mode;
+        self.ambient.ensure_builtins(ui.ctx());
+
+        // Handle dropped image files onto the window.
+        let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
+        if let Some(file) = dropped.first() {
+            if let Some(bytes) = &file.bytes {
+                self.ambient.load_image_bytes(ui.ctx(), &file.name, bytes);
+            } else if let Some(path) = &file.path {
+                self.ambient
+                    .load_image_path(ui.ctx(), &path.display().to_string());
+            }
+        }
+
+        SectionHeader::new("Wallpaper Palette").show(ui);
+        CardSection::new()
+            .inner_margin(Margin::symmetric(18, 14))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 12.0;
+
+                // Wallpaper selector thumbnails (built-in + optional loaded file).
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
+                    for (idx, kind) in BuiltinWallpaper::ALL.iter().enumerate() {
+                        let is_selected = self.ambient.custom_loaded.is_none()
+                            && self.ambient.selected_builtin == *kind;
+                        if let Some(Some(cached)) = self.ambient.builtins.get(idx) {
+                            let tex_id = cached.texture.id();
+                            let label = cached.label.clone();
+                            if wallpaper_tile(ui, tex_id, &label, is_selected).clicked() {
+                                self.ambient.custom_loaded = None;
+                                self.ambient.selected_builtin = *kind;
+                                self.ambient.error_message = None;
+                                self.ambient.apply_active_source(dark_mode);
+                            }
+                        }
+                    }
+
+                    if let Some(custom) = &self.ambient.custom_loaded {
+                        let tex_id = custom.texture.id();
+                        let label = custom.label.clone();
+                        let _ = wallpaper_tile(ui, tex_id, &label, true);
+                    }
+                });
+
+                // Path input + drop indicator.
+                let is_hovering_file = ui.ctx().input(|i| !i.raw.hovered_files.is_empty());
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let field_w = (ui.available_width() - 96.0).max(160.0);
+                    ui.allocate_ui(vec2(field_w, 44.0), |ui| {
+                        TwoUiTextField::new("amb_wp_path", &mut self.ambient.path_input)
+                            .placeholder(if is_hovering_file {
+                                "Drop image to extract palette"
+                            } else {
+                                "Image path (PNG, JPG, WebP) or drop file"
+                            })
+                            .clearable(true)
+                            .show(ui);
+                    });
+                    if ui.add(TwoUiButton::contained("Load")).clicked() {
+                        let path = self.ambient.path_input.clone();
+                        self.ambient.load_image_path(ui.ctx(), &path);
+                    }
+                });
+
+                if let Some(err) = &self.ambient.error_message {
+                    let err_color = theme_from_ui(ui).palette.error;
+                    ui.label(RichText::new(err).size(12.5).color(err_color));
+                }
+
+                // Raw vs Harmonized swatches + Apply to App action.
+                let theme = theme_from_ui(ui);
+                let muted = theme.palette.text_muted;
+                let ap = &self.ambient.active_palette;
+                let applied_accent = if self.ambient.harmonize_enabled {
+                    ap.accent_color(dark_mode)
+                } else {
+                    ap.seed
+                };
+
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(14.0, 8.0);
+
+                    swatch_pair(ui, "Raw", &ap.raw_swatches, muted);
+                    swatch_pair(ui, "Harmonized", &ap.harmonized_swatches, muted);
+                    swatch_pair(
+                        ui,
+                        "Polarity",
+                        &[ap.tone.primary_dark, ap.tone.primary_light],
+                        muted,
+                    );
+
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.add(TwoUiButton::outline("Reset")).clicked() {
+                            self.custom_accent = ACCENT_PRESETS[self.accent_index].1;
+                            self.sync_theme(ui.ctx());
+                            self.toast.show_message(ui.ctx(), "Restored default accent", 1.5);
+                        }
+                        if ui.add(TwoUiButton::primary("Apply to App")).clicked() {
+                            self.custom_accent = applied_accent;
+                            self.sync_theme(ui.ctx());
+                            self.toast.show_message(ui.ctx(), "Applied wallpaper accent", 1.5);
+                        }
+                    });
+                });
+            });
+
+        SectionHeader::new("Stage").show(ui);
+        let prev_tab = self.ambient.stage_tab;
+        CardSection::new()
+            .inner_margin(Margin::symmetric(16, 12))
+            .show(ui, |ui| {
+                SubTabBar::new(
+                    "ambient_stage_tabs",
+                    &["Orbs", "Top Wash", "Card Aura", "Key Halo"],
+                    &mut self.ambient.stage_tab,
+                )
+                .show(ui);
+            });
+
+        if self.ambient.stage_tab != prev_tab && self.ambient.stage_tab < 3 {
+            self.ambient.sync_preset_orbs(dark_mode);
+        }
+
+        ui.add_space(6.0);
+        match self.ambient.stage_tab {
+            0 | 1 => self.render_ambient_orb_stage(ui, dark_mode),
+            2 => self.render_card_aura_stage(ui, dark_mode),
+            _ => self.render_key_halo_stage(ui, dark_mode),
+        }
+
+        if self.ambient.stage_tab < 3 {
+            self.render_ambient_controls(ui, dark_mode);
+        }
+    }
+
+    fn build_stage_backdrop(&self) -> AmbientBackdrop {
+        let scaled_orbs = self
+            .ambient
+            .custom_orbs
+            .iter()
+            .map(|o| {
+                AmbientOrb::new(
+                    o.center,
+                    o.radius * self.ambient.radius_scale,
+                    o.color,
+                    o.intensity,
+                )
+            })
+            .collect();
+        AmbientBackdrop::from_orbs(scaled_orbs)
+            .with_intensity(self.ambient.intensity)
+            .with_specular_sheen(self.ambient.specular_sheen)
+    }
+
+    fn render_ambient_orb_stage(&mut self, ui: &mut Ui, dark_mode: bool) {
+        let theme = theme_from_ui(ui);
+        let surface_bg = if dark_mode {
+            Color32::from_rgb(8, 9, 13)
+        } else {
+            theme.palette.card_surface
+        };
+        let stage_w = ui.available_width().max(260.0);
+        let stage_h = 310.0;
+        let (stage_rect, _) = ui.allocate_exact_size(vec2(stage_w, stage_h), Sense::hover());
+        let rounding = CornerRadius::same(26);
+
+        ui.painter().rect_filled(stage_rect, rounding, surface_bg);
+        let backdrop = self.build_stage_backdrop();
+        backdrop.paint_transitioned(
+            ui,
+            Id::unique("ambient_stage_backdrop"),
+            stage_rect,
+            rounding,
+        );
+
+        // Draggable orb anchor handles on stage.
+        for idx in 0..self.ambient.custom_orbs.len() {
+            let orb = &self.ambient.custom_orbs[idx];
+            let pos = Pos2::new(
+                stage_rect.min.x + orb.center.x * stage_rect.width(),
+                stage_rect.min.y + orb.center.y * stage_rect.height(),
+            );
+            let handle_rect = Rect::from_center_size(pos, vec2(26.0, 26.0));
+            let resp = ui.interact(
+                handle_rect,
+                Id::unique(("ambient_orb_drag", idx)),
+                Sense::drag().union(Sense::click()),
+            );
+            if resp.drag_started() || resp.clicked() {
+                self.ambient.selected_orb_idx = idx;
+            }
+            if resp.dragged() {
+                let next_pos = pos + resp.drag_delta();
+                let nx = ((next_pos.x - stage_rect.min.x) / stage_rect.width().max(1.0))
+                    .clamp(0.04, 0.96);
+                let ny = ((next_pos.y - stage_rect.min.y) / stage_rect.height().max(1.0))
+                    .clamp(0.04, 0.96);
+                self.ambient.custom_orbs[idx].center = Pos2::new(nx, ny);
+            }
+
+            let selected = self.ambient.selected_orb_idx == idx;
+            let ring_color = if selected {
+                Color32::WHITE
+            } else {
+                Color32::from_rgba_unmultiplied(255, 255, 255, 160)
+            };
+            ui.painter()
+                .circle_filled(pos, if selected { 9.0 } else { 7.0 }, orb.color);
+            ui.painter()
+                .circle_stroke(pos, if selected { 11.5 } else { 9.5 }, Stroke::new(1.8, ring_color));
+        }
+    }
+
+    fn render_card_aura_stage(&self, ui: &mut Ui, dark_mode: bool) {
+        let theme = theme_from_ui(ui);
+        let stage_bg = if dark_mode {
+            Color32::from_rgb(7, 8, 12)
+        } else {
+            theme.palette.round_and_bg
+        };
+        let stage_w = ui.available_width().max(260.0);
+        let (stage_rect, _) = ui.allocate_exact_size(vec2(stage_w, 290.0), Sense::hover());
+        ui.painter()
+            .rect_filled(stage_rect, CornerRadius::same(26), stage_bg);
+
+        let card_rect = Rect::from_center_size(
+            stage_rect.center(),
+            vec2((stage_rect.width() - 48.0).min(420.0), 196.0),
+        );
+        let card_round = CornerRadius::same(26);
+        let card_bg = if dark_mode {
+            self.ambient.active_palette.tone.tint_surface_dark
+        } else {
+            self.ambient.active_palette.tone.tint_surface_light
+        };
+
+        ui.painter().rect_filled(card_rect, card_round, card_bg);
+        paint_card_aura(
+            ui.painter(),
+            ui.ctx(),
+            card_rect,
+            card_round,
+            &self.ambient.active_palette,
+            dark_mode,
+            self.ambient.intensity,
+        );
+
+        let accent = self.ambient.active_palette.accent_color(dark_mode);
+        let title_pos = Pos2::new(card_rect.min.x + 24.0, card_rect.max.y - 54.0);
+        ui.painter().text(
+            title_pos,
+            egui::Align2::LEFT_TOP,
+            "Smart Ambient",
+            font_id(ui, 20.0, TwoUiFontWeight::SemiBold),
+            theme.palette.text_primary,
+        );
+        ui.painter().circle_filled(
+            Pos2::new(card_rect.center().x, card_rect.center().y - 16.0),
+            22.0,
+            Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 64),
+        );
+        ui.painter().circle_stroke(
+            Pos2::new(card_rect.center().x, card_rect.center().y - 16.0),
+            22.0,
+            Stroke::new(1.5, accent),
+        );
+    }
+
+    fn render_key_halo_stage(&mut self, ui: &mut Ui, dark_mode: bool) {
+        let theme = theme_from_ui(ui);
+        let board_bg = if dark_mode {
+            Color32::from_rgb(8, 9, 12)
+        } else {
+            theme.palette.card_surface
+        };
+
+        CardSection::new()
+            .fill(board_bg)
+            .inner_margin(Margin::symmetric(20, 18))
+            .show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    let display_w = ui.available_width().min(300.0);
+                    let display_rect = ui
+                        .allocate_exact_size(vec2(display_w, 56.0), Sense::hover())
+                        .0;
+                    ui.painter().text(
+                        Pos2::new(display_rect.max.x - 8.0, display_rect.center().y),
+                        egui::Align2::RIGHT_CENTER,
+                        &self.ambient.calc_display,
+                        font_id(ui, 32.0, TwoUiFontWeight::Medium),
+                        theme.palette.text_primary,
+                    );
+
+                    ui.add_space(10.0);
+
+                    let accent = self.ambient.active_palette.accent_color(dark_mode);
+                    let red_role = harmonize_accent(Color32::from_rgb(244, 92, 92));
+                    let op_role = accent;
+                    let digit_role = if self.ambient.harmonize_enabled {
+                        self.ambient.active_palette.secondary
+                    } else {
+                        accent
+                    };
+
+                    let rows: [[&str; 4]; 5] = [
+                        ["C", "<-", "/", "*"],
+                        ["7", "8", "9", "-"],
+                        ["4", "5", "6", "+"],
+                        ["1", "2", "3", "="],
+                        ["0", ".", " ", " "],
+                    ];
+
+                    let key_size = 58.0;
+                    let gap = 12.0;
+
+                    for (r_idx, row) in rows.iter().enumerate() {
+                        ui.allocate_ui(vec2(4.0 * key_size + 3.0 * gap, key_size), |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = gap;
+                                for (c_idx, &label) in row.iter().enumerate() {
+                                    if label == " " {
+                                        continue;
+                                    }
+                                    let w = if r_idx == 4 && c_idx == 0 {
+                                        key_size * 2.0 + gap
+                                    } else {
+                                        key_size
+                                    };
+                                    let (rect, resp) =
+                                        ui.allocate_exact_size(vec2(w, key_size), Sense::click());
+                                    let rounding = CornerRadius::same(29);
+                                    let hovered = resp.hovered();
+                                    let pressed = resp.is_pointer_button_down_on();
+
+                                    let is_equals = label == "=";
+                                    let is_clear = label == "C" || label == "<-";
+                                    let is_op = matches!(label, "/" | "*" | "-" | "+");
+
+                                    let role_color = if is_clear {
+                                        red_role
+                                    } else if is_op || is_equals {
+                                        op_role
+                                    } else {
+                                        digit_role
+                                    };
+
+                                    paint_reactive_halo(
+                                        ui.painter(),
+                                        ui.ctx(),
+                                        Id::unique(("amb_calc_key", r_idx, c_idx)),
+                                        rect,
+                                        rounding,
+                                        role_color,
+                                        hovered,
+                                        pressed,
+                                    );
+
+                                    let key_fill = if is_equals {
+                                        op_role
+                                    } else if dark_mode {
+                                        Color32::from_rgb(28, 30, 35)
+                                    } else {
+                                        Color32::from_rgb(236, 238, 243)
+                                    };
+                                    ui.painter().rect_filled(rect, rounding, key_fill);
+
+                                    let text_color = if is_equals {
+                                        Color32::WHITE
+                                    } else if is_clear {
+                                        red_role
+                                    } else if is_op {
+                                        op_role
+                                    } else {
+                                        theme.palette.text_primary
+                                    };
+                                    ui.painter().text(
+                                        rect.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        label,
+                                        font_id(ui, 21.0, TwoUiFontWeight::Medium),
+                                        text_color,
+                                    );
+
+                                    if resp.clicked() {
+                                        self.ambient.press_calc_key(label);
+                                    }
+                                }
+                            });
+                        });
+                        if r_idx < rows.len() - 1 {
+                            ui.add_space(gap);
+                        }
+                    }
+                });
+            });
+    }
+
+    fn render_ambient_controls(&mut self, ui: &mut Ui, dark_mode: bool) {
+        ui.add_space(10.0);
+        CardSection::new()
+            .inner_margin(Margin::symmetric(18, 14))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 10.0;
+                let muted = theme_from_ui(ui).palette.text_muted;
+
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    for i in 0..self.ambient.custom_orbs.len() {
+                        let label = format!("Orb {}", i + 1);
+                        if ui
+                            .add(TwoUiChip::new(label).selected(self.ambient.selected_orb_idx == i))
+                            .clicked()
+                        {
+                            self.ambient.selected_orb_idx = i;
+                        }
+                    }
+                    if self.ambient.custom_orbs.len() < 4
+                        && ui.add(TwoUiButton::contained("+ Orb")).clicked()
+                    {
+                        let next_col = self.ambient.active_palette.tertiary;
+                        self.ambient.custom_orbs.push(AmbientOrb::new(
+                            Pos2::new(0.50, 0.55),
+                            0.58,
+                            next_col,
+                            0.36,
+                        ));
+                        self.ambient.selected_orb_idx = self.ambient.custom_orbs.len() - 1;
+                    }
+                    if self.ambient.custom_orbs.len() > 1
+                        && ui.add(TwoUiButton::outline("- Orb")).clicked()
+                    {
+                        let remove_i = self
+                            .ambient
+                            .selected_orb_idx
+                            .min(self.ambient.custom_orbs.len() - 1);
+                        self.ambient.custom_orbs.remove(remove_i);
+                        self.ambient.selected_orb_idx = self
+                            .ambient
+                            .selected_orb_idx
+                            .min(self.ambient.custom_orbs.len() - 1);
+                    }
+                });
+
+                if ui
+                    .twoui_switch(&mut self.ambient.harmonize_enabled, "HSB Color Harmonizer")
+                    .changed()
+                {
+                    self.ambient.sync_preset_orbs(dark_mode);
+                }
+
+                ui.label(
+                    RichText::new(format!("Intensity {:.2}", self.ambient.intensity))
+                        .size(13.0)
+                        .color(muted),
+                );
+                ui.add(TwoUiSeekBar::new(&mut self.ambient.intensity, 0.1..=1.5));
+
+                ui.label(
+                    RichText::new(format!("Spread {:.2}", self.ambient.radius_scale))
+                        .size(13.0)
+                        .color(muted),
+                );
+                ui.add(TwoUiSeekBar::new(&mut self.ambient.radius_scale, 0.4..=1.5));
+
+                ui.label(
+                    RichText::new(format!("Rim Sheen {:.2}", self.ambient.specular_sheen))
+                        .size(13.0)
+                        .color(muted),
+                );
+                ui.add(TwoUiSeekBar::new(&mut self.ambient.specular_sheen, 0.0..=0.8));
+
+                let sel_idx = self
+                    .ambient
+                    .selected_orb_idx
+                    .min(self.ambient.custom_orbs.len().saturating_sub(1));
+                if let Some(orb) = self.ambient.custom_orbs.get_mut(sel_idx) {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("Orb {} Tint", sel_idx + 1))
+                                .size(13.0)
+                                .color(muted),
+                        );
+                        egui::color_picker::color_edit_button_srgba(
+                            ui,
+                            &mut orb.color,
+                            egui::color_picker::Alpha::Opaque,
+                        );
+                    });
+                }
+            });
     }
 }
 
-fn format_calc(v: f64) -> String {
-    if !v.is_finite() {
-        return "0".to_owned();
+fn wallpaper_tile(
+    ui: &mut Ui,
+    tex_id: egui::TextureId,
+    label: &str,
+    selected: bool,
+) -> egui::Response {
+    let size = vec2(84.0, 56.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let rounding = CornerRadius::same(12);
+    ui.painter().image(
+        tex_id,
+        rect,
+        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+        Color32::WHITE,
+    );
+
+    let band = Rect::from_min_max(Pos2::new(rect.min.x, rect.max.y - 19.0), rect.max);
+    ui.painter().rect_filled(
+        band,
+        CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: 12,
+            se: 12,
+        },
+        Color32::from_rgba_unmultiplied(8, 10, 14, 178),
+    );
+    ui.painter().text(
+        band.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        font_id(ui, 11.0, TwoUiFontWeight::Medium),
+        Color32::WHITE,
+    );
+
+    if selected {
+        let primary = theme_from_ui(ui).palette.primary;
+        ui.painter()
+            .rect_stroke(rect, rounding, Stroke::new(2.2, primary), StrokeKind::Outside);
     }
-    let s = format!("{:.6}", v);
-    let trimmed = s.trim_end_matches('0').trim_end_matches('.');
-    if trimmed == "-0" || trimmed.is_empty() {
-        "0".to_owned()
+    resp
+}
+
+fn swatch_pair(ui: &mut Ui, label: &str, colors: &[Color32], muted: Color32) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        ui.label(RichText::new(label).size(12.5).color(muted));
+        for &c in colors.iter().take(4) {
+            let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+            ui.painter().circle_filled(r.center(), 8.5, c);
+            ui.painter().circle_stroke(
+                r.center(),
+                8.5,
+                Stroke::new(0.8, Color32::from_rgba_unmultiplied(255, 255, 255, 55)),
+            );
+        }
+    });
+}
+
+fn raw_unharmonized_palette(src: &AmbientPalette) -> AmbientPalette {
+    let mut clone = src.clone();
+    clone.primary = src.raw_swatches.first().copied().unwrap_or(src.seed);
+    clone.secondary = src.raw_swatches.get(1).copied().unwrap_or(src.secondary);
+    clone.tertiary = src.raw_swatches.get(2).copied().unwrap_or(src.tertiary);
+    clone
+}
+
+fn eval_calc(acc: f64, op: char, rhs: f64) -> f64 {
+    match op {
+        '+' => acc + rhs,
+        '-' => acc - rhs,
+        '*' => acc * rhs,
+        '/' => {
+            if rhs.abs() < 1e-12 {
+                0.0
+            } else {
+                acc / rhs
+            }
+        }
+        _ => rhs,
+    }
+}
+
+fn format_calc(val: f64) -> String {
+    if val.abs() < 1e-12 {
+        return String::from("0");
+    }
+    let rounded = val.round();
+    if (val - rounded).abs() < 1e-9 && rounded.abs() < 1e12 {
+        format!("{:.0}", rounded)
     } else {
-        trimmed.to_owned()
+        let s = format!("{val:.6}");
+        s.trim_end_matches('0').trim_end_matches('.').to_owned()
     }
+}
+
+fn generate_procedural_wallpaper(kind: BuiltinWallpaper, w: usize, h: usize) -> ColorImage {
+    let (c_tl, c_tr, c_bl, c_br) = match kind {
+        BuiltinWallpaper::Aurora => (
+            [24.0, 210.0, 178.0],
+            [72.0, 134.0, 255.0],
+            [18.0, 32.0, 68.0],
+            [126.0, 72.0, 232.0],
+        ),
+        BuiltinWallpaper::Sunset => (
+            [252.0, 118.0, 82.0],
+            [244.0, 68.0, 138.0],
+            [68.0, 30.0, 74.0],
+            [250.0, 176.0, 78.0],
+        ),
+        BuiltinWallpaper::Botanical => (
+            [36.0, 186.0, 108.0],
+            [86.0, 224.0, 152.0],
+            [16.0, 56.0, 44.0],
+            [64.0, 148.0, 134.0],
+        ),
+        BuiltinWallpaper::Glacier => (
+            [88.0, 206.0, 252.0],
+            [56.0, 122.0, 255.0],
+            [16.0, 38.0, 66.0],
+            [138.0, 188.0, 246.0],
+        ),
+        BuiltinWallpaper::CitrusTest => (
+            [255.0, 240.0, 38.0], // Raw glare yellow H~54 for harmonizer demo
+            [168.0, 255.0, 88.0], // Neon chartreuse
+            [92.0, 84.0, 16.0],
+            [255.0, 198.0, 52.0],
+        ),
+    };
+
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let v = y as f32 / (h.saturating_sub(1)).max(1) as f32;
+        for x in 0..w {
+            let u = x as f32 / (w.saturating_sub(1)).max(1) as f32;
+            let wave = 0.08 * ((u * 5.2 + v * 3.1).sin());
+            let uu = (u + wave).clamp(0.0, 1.0);
+            let vv = (v - wave * 0.6).clamp(0.0, 1.0);
+
+            let lerp3 = |a: [f32; 3], b: [f32; 3], t: f32| -> [f32; 3] {
+                [
+                    a[0] + (b[0] - a[0]) * t,
+                    a[1] + (b[1] - a[1]) * t,
+                    a[2] + (b[2] - a[2]) * t,
+                ]
+            };
+            let top = lerp3(c_tl, c_tr, uu);
+            let bot = lerp3(c_bl, c_br, uu);
+            let rgb = lerp3(top, bot, vv);
+            rgba.push(rgb[0].round().clamp(0.0, 255.0) as u8);
+            rgba.push(rgb[1].round().clamp(0.0, 255.0) as u8);
+            rgba.push(rgb[2].round().clamp(0.0, 255.0) as u8);
+            rgba.push(255);
+        }
+    }
+    ColorImage::from_rgba_unmultiplied([w, h], &rgba)
 }

@@ -137,17 +137,6 @@ pub(crate) struct ShowcaseApp {
     pub(crate) card_check_val: bool,
     pub(crate) pager_idx: usize,
 
-    // Ambient showcase state
-    pub(crate) ambient_scene_tab: usize,
-    pub(crate) ambient_drift: bool,
-    pub(crate) ambient_aura_idx: usize,
-    pub(crate) ambient_music_idx: usize,
-    pub(crate) ambient_playing: bool,
-    pub(crate) calc_display: String,
-    pub(crate) calc_acc: Option<f64>,
-    pub(crate) calc_op: Option<char>,
-    pub(crate) calc_reset_next: bool,
-
     // Preferences page state
     pub(crate) show_tips_card: bool,
     pub(crate) show_suggestion_card: bool,
@@ -168,6 +157,9 @@ pub(crate) struct ShowcaseApp {
     pub(crate) custom_about_style: bool,
     pub(crate) update_state: AppUpdateState,
     pub(crate) update_check_until: Option<f64>,
+
+    // Ambient sandbox state
+    pub(crate) ambient: crate::pages::ambient::AmbientSandboxState,
 
     // Global overlays
     pub(crate) toast: TwoUiToastState,
@@ -312,16 +304,6 @@ impl ShowcaseApp {
             card_check_val: true,
             pager_idx: 1,
 
-            ambient_scene_tab: 0,
-            ambient_drift: false,
-            ambient_aura_idx: 0,
-            ambient_music_idx: 0,
-            ambient_playing: false,
-            calc_display: "0".to_owned(),
-            calc_acc: None,
-            calc_op: None,
-            calc_reset_next: false,
-
             show_tips_card: true,
             show_suggestion_card: true,
             suggestion_page: 0,
@@ -340,6 +322,8 @@ impl ShowcaseApp {
             custom_about_style: false,
             update_state: AppUpdateState::UpdateAvailable,
             update_check_until: None,
+
+            ambient: crate::pages::ambient::AmbientSandboxState::default(),
 
             toast: TwoUiToastState::default(),
             snackbar: TwoUiSnackBarState::default(),
@@ -387,14 +371,14 @@ impl eframe::App for ShowcaseApp {
             DrawerEntry::item(Page::Navigation.id(), "Navigation", TwoUiIcon::Apps),
             DrawerEntry::item(Page::RecyclerViews.id(), "RecyclerViews", TwoUiIcon::Star),
             DrawerEntry::item(Page::Widgets.id(), "Misc. Widgets", TwoUiIcon::Palette),
-            DrawerEntry::item(Page::Ambient.id(), "Ambient", TwoUiIcon::Sun),
-            DrawerEntry::DottedDivider,
             DrawerEntry::with_badge(
-                Page::Preferences.id(),
-                "Preferences",
-                TwoUiIcon::Settings,
+                Page::Ambient.id(),
+                "Ambient Engine",
+                TwoUiIcon::EdgeLight,
                 "New",
             ),
+            DrawerEntry::DottedDivider,
+            DrawerEntry::item(Page::Preferences.id(), "Preferences", TwoUiIcon::Settings),
             DrawerEntry::item(Page::AppInfo.id(), "About App", TwoUiIcon::Info),
         ];
 

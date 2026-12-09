@@ -178,7 +178,6 @@ pub fn paint_optional_frosted_surface(
 
 /// Renders `add_contents` inside a frosted frame when [`crate::TwoUiEffects::extended_surface_blur`]
 /// is enabled, or inside a solid elevated container (`solid_fill`) otherwise.
-#[allow(clippy::too_many_arguments)]
 pub fn show_optional_frosted_frame<R>(
     ui: &mut Ui,
     corner_radius: CornerRadius,

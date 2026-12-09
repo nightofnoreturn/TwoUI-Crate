@@ -57,7 +57,7 @@ impl Page {
             Self::Navigation => "Navigation",
             Self::RecyclerViews => "RecyclerViews",
             Self::Widgets => "Misc. Widgets",
-            Self::Ambient => "Ambient",
+            Self::Ambient => "Ambient Engine",
             Self::Preferences => "Preferences",
             Self::AppInfo => "About TwoUI-Crate",
         }

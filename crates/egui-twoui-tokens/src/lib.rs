@@ -1,6 +1,5 @@
 //! Design tokens, light/dark palettes, theme management, and touch recoil helpers for `egui`.
 
-#[cfg(feature = "ambient")]
 pub mod ambient;
 pub mod backdrop_blur;
 pub mod feedback;
@@ -11,11 +10,10 @@ pub mod theme;
 pub mod tokens;
 pub mod typography;
 
-#[cfg(feature = "ambient")]
 pub use ambient::{
-    ambient_wash_color, enable_ambient_shaders, is_ambient_shader_enabled, paint_card_aura,
-    paint_reactive_halo, set_ambient_shaders_enabled, AmbientBackdrop, AmbientOrb, AmbientPalette,
-    CardAura, ReactiveHalo,
+    color32_to_hsb, derive_polarity_tone, harmonize_accent, hsb_to_color32, hsb_to_rgb,
+    paint_ambient_orbs, paint_card_aura, paint_reactive_halo, rgb_to_hsb, AmbientBackdrop,
+    AmbientOrb, AmbientPalette, AmbientPreset, HsbColor, PolarityTone,
 };
 pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
@@ -34,7 +32,7 @@ pub use motion::{
     ease_sine_in_out_70, ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33,
     ease_sine_out_70, ease_sine_out_80, PresenceState, Spring1D, Spring2D, SpringConfig,
 };
-pub use palette::{harmonize_primary_color, hsb_to_rgb, rgb_to_hsb, TwoUiMode, TwoUiPalette};
+pub use palette::{TwoUiMode, TwoUiPalette};
 pub use system_mode::detect_system_mode;
 pub use theme::{
     apply_theme, install_themes, install_themes_with_preference, set_effects,
@@ -257,66 +255,61 @@ mod tests {
     }
 
     #[test]
-    fn harmonize_primary_color_respects_four_band_hsb_rules() {
-        for valid in [
-            Color32::from_rgb(0x38, 0x7A, 0xFF),
-            Color32::from_rgb(0x11, 0xA8, 0x5F),
-            Color32::from_rgb(0x7C, 0x5C, 0xFF),
-            Color32::from_rgb(0xE6, 0x5B, 0x17),
-        ] {
-            assert_eq!(harmonize_primary_color(valid), valid);
-        }
+    fn harmonizer_avoids_yellow_zone_and_caps_neon_greens() {
+        let glare_yellow = hsb_to_color32(52.0, 0.95, 1.0, 255);
+        let harmonized_yellow = harmonize_accent(glare_yellow);
+        let (h, s, b) = color32_to_hsb(harmonized_yellow);
+        assert!(
+            !(41.0..=65.0).contains(&h),
+            "harmonized yellow hue {h} should stay outside [41, 65]"
+        );
+        assert!(s >= 0.50 && b >= 0.50);
 
-        // Raw yellow shifts cleanly outside forbidden hue band (41..=65).
-        let (yh, ys, yb) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0xFF, 0xEA, 0x00)));
-        assert!(!(41.0..=65.0).contains(&yh), "hue stayed in yellow gap: {yh}");
-        assert!(ys >= 0.50 && yb >= 0.50);
-
-        // Neon green caps brightness; raw blue caps saturation; pale lifts S; dark lifts B.
-        let (_, _, gb) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0, 255, 0)));
-        assert!(gb <= 0.86, "green brightness too high: {gb}");
-
-        let (_, bs, _) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0, 0, 255)));
-        assert!(bs <= 0.87, "blue saturation too high: {bs}");
-
-        let (_, ps, _) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(220, 230, 255)));
-        assert!(ps >= 0.49, "pastel saturation too low: {ps}");
-
-        let (_, _, db) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(20, 40, 80)));
-        assert!(db >= 0.50, "dark brightness too low: {db}");
+        let neon_green = hsb_to_color32(130.0, 1.0, 1.0, 255);
+        let (_, _, green_b) = color32_to_hsb(harmonize_accent(neon_green));
+        assert!(
+            green_b <= 0.83,
+            "green brightness {green_b} should be capped for surface balance"
+        );
     }
 
-    #[cfg(feature = "ambient")]
     #[test]
-    fn ambient_palette_from_image_extracts_and_harmonizes() {
-        let empty = egui::ColorImage::from_rgba_unmultiplied([0, 0], &[]);
-        let def_pal = AmbientPalette::from_image(&empty);
-        assert_eq!(def_pal, AmbientPalette::default());
+    fn polarity_tone_lifts_dark_and_deepens_light() {
+        let seed = Color32::from_rgb(56, 122, 255);
+        let tone = derive_polarity_tone(seed);
+        let (_, dark_s, dark_b) = color32_to_hsb(tone.primary_dark);
+        let (_, _, light_b) = color32_to_hsb(tone.primary_light);
 
-        let mut split_rgba = Vec::with_capacity(16 * 16 * 4);
-        for _y in 0..16 {
-            for x in 0..16 {
-                let c = if x < 10 {
-                    [225, 65, 85, 255]
+        assert!(dark_b >= 0.88, "dark primary brightness {dark_b} should lift");
+        assert!(dark_s <= 0.88, "dark primary saturation {dark_s} should soften");
+        assert!(light_b < dark_b, "light primary brightness {light_b} should deepen below dark");
+    }
+
+    #[test]
+    fn extractor_finds_dominant_image_peaks_and_harmonizes() {
+        let mut rgba = Vec::with_capacity(32 * 32 * 4);
+        for y in 0..32 {
+            for _x in 0..32 {
+                if y < 18 {
+                    rgba.extend_from_slice(&[56, 122, 255, 255]); // Dominant blue
                 } else {
-                    [45, 130, 240, 255]
-                };
-                split_rgba.extend_from_slice(&c);
+                    rgba.extend_from_slice(&[235, 168, 40, 255]); // Secondary yellow/amber
+                }
             }
         }
-        let split_img = egui::ColorImage::from_rgba_unmultiplied([16, 16], &split_rgba);
-        let pal = AmbientPalette::from_image(&split_img);
-        assert_ne!(pal.primary, pal.secondary);
-        assert_eq!(pal.primary, harmonize_primary_color(pal.primary));
-        assert_eq!(pal.secondary, harmonize_primary_color(pal.secondary));
+        let palette = AmbientPalette::from_rgba(32, 32, &rgba);
+        assert!(palette.raw_swatches.len() >= 2);
+        assert_eq!(palette.raw_swatches.len(), palette.harmonized_swatches.len());
+        let (ph, _, _) = color32_to_hsb(palette.primary);
+        assert!((ph - 220.0).abs() < 25.0, "expected blue dominant hue, got {ph}");
     }
 
-    #[cfg(feature = "ambient")]
     #[test]
-    fn ambient_backdrop_presets_are_static_by_default() {
-        let pal = AmbientPalette::default();
-        assert_eq!(AmbientBackdrop::orbs(pal).drift_speed(), 0.0);
-        assert_eq!(AmbientBackdrop::top_wash(pal).drift_speed(), 0.0);
-        assert_eq!(AmbientBackdrop::artwork(pal).drift_speed(), 0.0);
+    fn palette_with_accent_stays_raw_while_harmonized_adjusts() {
+        let washed = hsb_to_color32(52.0, 0.25, 1.0, 255);
+        let raw_pal = TwoUiPalette::dark().with_accent(washed);
+        let harm_pal = TwoUiPalette::dark().with_harmonized_accent(washed);
+        assert_eq!(raw_pal.primary, washed);
+        assert_ne!(harm_pal.primary, washed);
     }
 }
