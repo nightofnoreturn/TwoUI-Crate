@@ -130,7 +130,7 @@ impl Widget for TwoUiSwitch<'_> {
             let total_w = ui.available_width().max(min_w);
             let total_h = Self::DEFAULT_SIZE.y.max(galley.size().y).max(34.0);
             let (rect, response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
-            let response = apply_interactive_cursor(response, is_enabled);
+            let mut response = apply_interactive_cursor(response, is_enabled);
 
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
@@ -179,7 +179,7 @@ impl Widget for TwoUiSwitch<'_> {
             response
         } else {
             let (rect, response) = ui.allocate_exact_size(Self::DEFAULT_SIZE, sense);
-            let response = apply_interactive_cursor(response, is_enabled);
+            let mut response = apply_interactive_cursor(response, is_enabled);
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
                 response.mark_changed();

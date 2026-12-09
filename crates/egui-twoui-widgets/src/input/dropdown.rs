@@ -121,7 +121,7 @@ impl<'a> TwoUiDropdown<'a> {
                                 let item_w = ui.available_width().max(self.min_width - 16.0);
                                 let (item_rect, item_resp) =
                                     ui.allocate_exact_size(vec2(item_w, 42.0), Sense::click());
-                                let item_resp = item_resp.on_hover_cursor(CursorIcon::PointingHand);
+                                let item_resp = apply_interactive_cursor(item_resp, true);
 
                                 if ui.is_rect_visible(item_rect) {
                                     let (press_t, hover_t) = interaction_factors(ui, &item_resp);
@@ -143,6 +143,9 @@ impl<'a> TwoUiDropdown<'a> {
                                             Stroke::NONE,
                                             StrokeKind::Inside,
                                         );
+                                    }
+                                    if item_resp.has_focus() {
+                                        paint_focus_ring(ui, draw_rect, row_r, p);
                                     }
                                     paint_touch_ripple(ui, draw_rect, row_r, p, &item_resp);
 

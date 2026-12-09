@@ -1,6 +1,6 @@
 //! Interactive Ambient Lighting Engine & Wallpaper Extraction sandbox page.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 
 use egui::{

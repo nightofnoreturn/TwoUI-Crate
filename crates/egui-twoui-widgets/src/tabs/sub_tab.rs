@@ -171,7 +171,7 @@ fn paint_sub_strip(
             response.mark_changed();
         }
         if item_resp.has_focus() {
-            if ui.input(|inp| inp.key_pressed(Key::ArrowRight)) && *selected + 1 < count {
+            if ui.input(|inp| inp.key_pressed(Key::ArrowRight)) && *selected + 1 < tabs.len() {
                 *selected += 1;
                 response.mark_changed();
             } else if ui.input(|inp| inp.key_pressed(Key::ArrowLeft)) && *selected > 0 {
