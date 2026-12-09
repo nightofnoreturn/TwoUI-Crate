@@ -19,11 +19,11 @@ pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
 };
 pub use feedback::{
-    concentric_radius, elevation_shadow, interaction_factors, interactive_fill,
-    paint_floating_capsule, paint_frosted_surface, paint_frosted_surface_elevated,
-    paint_optional_frosted_surface, paint_pill_press_ripple, paint_state_overlay,
-    paint_touch_ripple, recoil_rect, show_frosted_frame, show_optional_frosted_frame,
-    ElevationTier,
+    apply_interactive_cursor, concentric_radius, contrast_foreground, elevation_shadow,
+    interaction_factors, interactive_fill, paint_floating_capsule, paint_focus_ring,
+    paint_frosted_surface, paint_frosted_surface_elevated, paint_optional_frosted_surface,
+    paint_pill_press_ripple, paint_state_overlay, paint_touch_ripple, recoil_rect,
+    show_frosted_frame, show_optional_frosted_frame, ElevationTier,
 };
 pub use motion::{
     animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
@@ -311,5 +311,19 @@ mod tests {
         let harm_pal = TwoUiPalette::dark().with_harmonized_accent(washed);
         assert_eq!(raw_pal.primary, washed);
         assert_ne!(harm_pal.primary, washed);
+    }
+
+    #[test]
+    fn contrast_foreground_picks_accessible_ink_for_light_and_dark() {
+        assert_eq!(contrast_foreground(Color32::WHITE), gray::GRAY_100);
+        assert_eq!(
+            contrast_foreground(Color32::from_rgb(245, 232, 96)),
+            gray::GRAY_100
+        );
+        assert_eq!(contrast_foreground(Color32::BLACK), gray::GRAY_01);
+        assert_eq!(
+            contrast_foreground(Color32::from_rgb(36, 72, 168)),
+            gray::GRAY_01
+        );
     }
 }

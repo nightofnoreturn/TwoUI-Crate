@@ -1,12 +1,12 @@
 use egui::{
-    pos2, vec2, Align, Color32, CornerRadius, CursorIcon, Frame, Key, Layout, Margin, Popup, Rect,
-    Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
+    pos2, vec2, Align, Color32, CornerRadius, Frame, Key, Layout, Margin, Popup, Rect, Response,
+    Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_toggle, ease_release, font_id, interaction_factors, interactive_fill,
-    paint_touch_ripple, recoil_rect, show_frosted_frame, theme_from_ui, ElevationTier,
-    TwoUiFontWeight,
+    animate_toggle, apply_interactive_cursor, ease_release, font_id, interaction_factors,
+    interactive_fill, paint_focus_ring, paint_touch_ripple, recoil_rect, show_frosted_frame,
+    theme_from_ui, ElevationTier, TwoUiFontWeight,
 };
 
 use super::{show_action_menu_item, TwoUiButtonStyle};
@@ -145,11 +145,9 @@ impl<'a> TwoUiButtonToggleGroup<'a> {
                     } else {
                         Sense::hover()
                     };
-                    let (rect, mut resp) =
+                    let (rect, resp) =
                         ui.allocate_exact_size(vec2(seg_widths[i], seg_h), sense);
-                    if is_enabled {
-                        resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-                    }
+                    let resp = apply_interactive_cursor(resp, is_enabled);
 
                     if is_enabled && resp.clicked() {
                         match &mut mode {
@@ -202,6 +200,9 @@ impl<'a> TwoUiButtonToggleGroup<'a> {
                         ui.painter().rect_filled(paint_r, radius, fill);
                         if is_enabled {
                             paint_touch_ripple(ui, paint_r, radius, p, &resp);
+                            if resp.has_focus() {
+                                paint_focus_ring(ui, paint_r, radius, p);
+                            }
                         }
 
                         let fg = p
@@ -407,10 +408,8 @@ impl<'a> TwoUiSplitButton<'a> {
                 })
                 .inner;
 
-            if is_enabled {
-                lead_resp = lead_resp.on_hover_cursor(CursorIcon::PointingHand);
-                trail_resp = trail_resp.on_hover_cursor(CursorIcon::PointingHand);
-            }
+            lead_resp = apply_interactive_cursor(lead_resp, is_enabled);
+            trail_resp = apply_interactive_cursor(trail_resp, is_enabled);
 
             let alpha = if is_enabled { 1.0 } else { 0.42 };
             let lead_radius = CornerRadius {
@@ -438,6 +437,9 @@ impl<'a> TwoUiSplitButton<'a> {
                     .rect(paint_r, lead_radius, fill, stroke, StrokeKind::Inside);
                 if is_enabled {
                     paint_touch_ripple(ui, paint_r, lead_radius, p, &lead_resp);
+                    if lead_resp.has_focus() {
+                        paint_focus_ring(ui, paint_r, lead_radius, p);
+                    }
                 }
                 let fg = fg_col.gamma_multiply(alpha);
                 let content_w = icon_w + icon_gap + lg.size().x;
@@ -480,6 +482,9 @@ impl<'a> TwoUiSplitButton<'a> {
                     .rect(paint_r, trail_radius, fill, stroke, StrokeKind::Inside);
                 if is_enabled {
                     paint_touch_ripple(ui, paint_r, trail_radius, p, &trail_resp);
+                    if trail_resp.has_focus() {
+                        paint_focus_ring(ui, paint_r, trail_radius, p);
+                    }
                 }
                 TwoUiIcon::ChevronDown.paint(
                     ui,

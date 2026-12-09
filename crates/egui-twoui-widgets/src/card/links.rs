@@ -1,5 +1,8 @@
 use egui::{pos2, vec2, CornerRadius, FontFamily, FontId, Margin, Sense, Ui};
-use egui_twoui_tokens::{interaction_factors, paint_state_overlay, recoil_rect, theme_from_ui};
+use egui_twoui_tokens::{
+    apply_interactive_cursor, interaction_factors, paint_focus_ring, paint_state_overlay,
+    recoil_rect, theme_from_ui,
+};
 
 use super::CardSection;
 
@@ -61,17 +64,22 @@ impl<'a> RelativeLinksCard<'a> {
                             galley.size().y + 12.0,
                         );
                         let (rect, resp) = ui.allocate_exact_size(row_size, Sense::click());
+                        let resp = apply_interactive_cursor(resp, true);
                         if ui.is_rect_visible(rect) {
                             let (press_t, hover_t) = interaction_factors(ui, &resp);
                             let paint_rect = recoil_rect(rect, press_t, 1.0);
+                            let row_r = CornerRadius::same(26);
                             paint_state_overlay(
                                 ui,
                                 paint_rect,
-                                CornerRadius::same(26),
+                                row_r,
                                 p,
                                 hover_t,
                                 press_t,
                             );
+                            if resp.has_focus() {
+                                paint_focus_ring(ui, paint_rect, row_r, p);
+                            }
                             ui.painter().galley(
                                 pos2(
                                     paint_rect.left() + 16.0,

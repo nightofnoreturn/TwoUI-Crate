@@ -90,14 +90,14 @@ pub(crate) const ACCENT_PRESETS: [(&str, Color32); 5] = [
 ];
 
 pub(crate) const CONTACTS: [ContactItem; 8] = [
-    ContactItem { name: "Alex Morgan", subtitle: "UI Designer", color: Color32::from_rgb(0x38, 0x7A, 0xFF) },
-    ContactItem { name: "Budi Santoso", subtitle: "Desktop Maintainer", color: Color32::from_rgb(0x23, 0xC4, 0x92) },
-    ContactItem { name: "Clara Chen", subtitle: "Graphics Dev", color: Color32::from_rgb(0x7C, 0x5C, 0xFF) },
-    ContactItem { name: "David Kim", subtitle: "Core Contributor", color: Color32::from_rgb(0xEC, 0x40, 0x7A) },
-    ContactItem { name: "Elena Cruz", subtitle: "Systems Engineer", color: Color32::from_rgb(0xFF, 0x70, 0x43) },
-    ContactItem { name: "Farhan Malik", subtitle: "Product Designer", color: Color32::from_rgb(0x00, 0xBF, 0xA5) },
-    ContactItem { name: "Grace Patel", subtitle: "QA Lead", color: Color32::from_rgb(0x3B, 0xA3, 0xC3) },
-    ContactItem { name: "Hadi Wijaya", subtitle: "Accessibility", color: Color32::from_rgb(0x38, 0x7A, 0xFF) },
+    ContactItem { name: "Sample Contact A", subtitle: "Sample Entry 1", color: Color32::from_rgb(0x38, 0x7A, 0xFF) },
+    ContactItem { name: "Sample Contact B", subtitle: "Sample Entry 2", color: Color32::from_rgb(0x23, 0xC4, 0x92) },
+    ContactItem { name: "Sample Contact C", subtitle: "Sample Entry 3", color: Color32::from_rgb(0x7C, 0x5C, 0xFF) },
+    ContactItem { name: "Sample Contact D", subtitle: "Sample Entry 4", color: Color32::from_rgb(0xEC, 0x40, 0x7A) },
+    ContactItem { name: "Sample Contact E", subtitle: "Sample Entry 5", color: Color32::from_rgb(0xFF, 0x70, 0x43) },
+    ContactItem { name: "Sample Contact F", subtitle: "Sample Entry 6", color: Color32::from_rgb(0x00, 0xBF, 0xA5) },
+    ContactItem { name: "Sample Contact G", subtitle: "Sample Entry 7", color: Color32::from_rgb(0x3B, 0xA3, 0xC3) },
+    ContactItem { name: "Sample Contact H", subtitle: "Sample Entry 8", color: Color32::from_rgb(0x38, 0x7A, 0xFF) },
 ];
 
 pub(crate) fn sample_apps() -> Vec<AppRowItem> {

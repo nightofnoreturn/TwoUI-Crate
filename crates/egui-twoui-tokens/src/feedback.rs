@@ -4,8 +4,8 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use egui::{
     epaint::{Mesh, Shadow},
-    pos2, vec2, Color32, CornerRadius, Frame, InnerResponse, Margin, Pos2, Rect, Response, Shape,
-    Ui, Vec2,
+    pos2, vec2, Color32, CornerRadius, CursorIcon, Frame, InnerResponse, Margin, Pos2, Rect,
+    Response, Shape, Stroke, StrokeKind, Ui, Vec2,
 };
 
 pub use crate::motion::{
@@ -13,6 +13,7 @@ pub use crate::motion::{
     ease_sine_in_out_80, ease_sine_out_33, ease_sine_out_70, ease_sine_out_80,
 };
 use crate::palette::TwoUiPalette;
+use crate::tokens::gray;
 
 /// Surface elevation tiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -54,6 +55,58 @@ pub fn concentric_radius(outer_radius: u8, inset: f32) -> CornerRadius {
     }
     let inner = (f32::from(outer_radius) - inset).max(0.0).round() as u8;
     CornerRadius::same(inner)
+}
+
+/// Paints an accessible keyboard focus indicator around `rect`.
+pub fn paint_focus_ring(ui: &Ui, rect: Rect, corner_radius: CornerRadius, palette: &TwoUiPalette) {
+    let ring_round = CornerRadius {
+        nw: if corner_radius.nw >= 250 {
+            255
+        } else {
+            corner_radius.nw.saturating_add(2)
+        },
+        ne: if corner_radius.ne >= 250 {
+            255
+        } else {
+            corner_radius.ne.saturating_add(2)
+        },
+        sw: if corner_radius.sw >= 250 {
+            255
+        } else {
+            corner_radius.sw.saturating_add(2)
+        },
+        se: if corner_radius.se >= 250 {
+            255
+        } else {
+            corner_radius.se.saturating_add(2)
+        },
+    };
+    ui.painter().rect_stroke(
+        rect.expand(1.5),
+        ring_round,
+        Stroke::new(2.0, palette.primary_high),
+        StrokeKind::Outside,
+    );
+}
+
+/// Applies pointer cursor semantics (`PointingHand` when enabled, `NotAllowed` when disabled).
+pub fn apply_interactive_cursor(response: Response, enabled: bool) -> Response {
+    response.on_hover_cursor(if enabled {
+        CursorIcon::PointingHand
+    } else {
+        CursorIcon::NotAllowed
+    })
+}
+
+/// Returns a high-contrast dark or light foreground color appropriate for `bg`.
+#[must_use]
+pub fn contrast_foreground(bg: Color32) -> Color32 {
+    let lum = 0.299 * f32::from(bg.r()) + 0.587 * f32::from(bg.g()) + 0.114 * f32::from(bg.b());
+    if lum > 168.0 {
+        gray::GRAY_100
+    } else {
+        gray::GRAY_01
+    }
 }
 
 /// Paints an elevated borderless frosted surface with smooth elevation interpolation (`0.0..=1.0`).

@@ -1,8 +1,8 @@
-use egui::{Color32, CornerRadius, CursorIcon, Rect, Response, Sense, Ui, Vec2, Widget};
+use egui::{Color32, CornerRadius, Rect, Response, Sense, Ui, Vec2, Widget};
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect, theme_from_ui,
-    tokens::dimens,
+    apply_interactive_cursor, interaction_factors, interactive_fill, paint_focus_ring,
+    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens,
 };
 
 /// Circular icon-only button used in toolbars, search bars, and cards.
@@ -72,9 +72,7 @@ impl Widget for TwoUiIconButton {
         };
 
         let (rect, mut response) = ui.allocate_exact_size(Vec2::splat(self.size), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        response = apply_interactive_cursor(response, is_enabled);
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
                 interaction_factors(ui, &response)
@@ -100,6 +98,9 @@ impl Widget for TwoUiIconButton {
             }
             if is_enabled {
                 paint_touch_ripple(ui, rect, radius, p, &response);
+                if response.has_focus() {
+                    paint_focus_ring(ui, rect, radius, p);
+                }
             }
 
             let fg = self.tint.unwrap_or(p.text_primary);

@@ -1,12 +1,12 @@
 use egui::{
-    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Popup, Rect, Response,
-    Role, Sense, Ui, Vec2, WidgetInfo,
+    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Popup, Rect,
+    Response, Role, Sense, Ui, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_toggle, concentric_radius, ease_release, font_id, interaction_factors,
-    paint_floating_capsule, paint_state_overlay, paint_touch_ripple, recoil_rect,
-    show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
+    paint_floating_capsule, paint_focus_ring, paint_state_overlay, paint_touch_ripple,
+    recoil_rect, show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
 };
 
 use super::{
@@ -139,6 +139,17 @@ impl<'a> MainTabBar<'a> {
                 *self.selected = i;
                 response.mark_changed();
             }
+            if r.has_focus() {
+                if ui.input(|inp| inp.key_pressed(Key::ArrowRight))
+                    && *self.selected + 1 < visible_count
+                {
+                    *self.selected += 1;
+                    response.mark_changed();
+                } else if ui.input(|inp| inp.key_pressed(Key::ArrowLeft)) && *self.selected > 0 {
+                    *self.selected -= 1;
+                    response.mark_changed();
+                }
+            }
 
             if ui.is_rect_visible(slot_rect) {
                 let (press_t, hover_t) = interaction_factors(ui, &r);
@@ -158,6 +169,9 @@ impl<'a> MainTabBar<'a> {
                     );
                 }
                 paint_touch_ripple(ui, slot_rect, inner_r, p, &r);
+                if r.has_focus() {
+                    paint_focus_ring(ui, slot_rect, inner_r, p);
+                }
 
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, hover_t * 0.45 * (1.0 - sel_t))

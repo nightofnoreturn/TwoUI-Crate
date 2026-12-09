@@ -1,10 +1,10 @@
 use egui::{
-    pos2, scroll_area::ScrollBarVisibility, vec2, CornerRadius, CursorIcon, Id, Rect, Response,
-    Role, ScrollArea, Sense, Ui, WidgetInfo,
+    pos2, scroll_area::ScrollBarVisibility, vec2, CornerRadius, CursorIcon, Id, Key, Rect,
+    Response, Role, ScrollArea, Sense, Ui, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_toggle, ease_release, ease_sine_out_80, font_id, paint_touch_ripple, theme_from_ui,
-    tokens::dimens, TwoUiFontWeight, TwoUiPalette,
+    animate_toggle, ease_release, ease_sine_out_80, font_id, paint_focus_ring, paint_touch_ripple,
+    theme_from_ui, tokens::dimens, TwoUiFontWeight, TwoUiPalette,
 };
 
 use super::paint_sliding_indicator;
@@ -170,6 +170,15 @@ fn paint_sub_strip(
             *selected = i;
             response.mark_changed();
         }
+        if item_resp.has_focus() {
+            if ui.input(|inp| inp.key_pressed(Key::ArrowRight)) && *selected + 1 < count {
+                *selected += 1;
+                response.mark_changed();
+            } else if ui.input(|inp| inp.key_pressed(Key::ArrowLeft)) && *selected > 0 {
+                *selected -= 1;
+                response.mark_changed();
+            }
+        }
         let is_sel = *selected == i;
         item_resp.widget_info(|| WidgetInfo::selected(Role::Tab, true, is_sel, *label));
 
@@ -232,6 +241,9 @@ fn paint_sub_strip(
                 );
             }
             paint_touch_ripple(ui, ind_rect, scaled_r, p, &item_resp);
+            if item_resp.has_focus() {
+                paint_focus_ring(ui, ind_rect, scaled_r, p);
+            }
 
             let target_sel_col = match style {
                 SubTabStyle::Pill => p.text_primary,

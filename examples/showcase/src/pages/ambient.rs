@@ -1,10 +1,11 @@
 //! Interactive Ambient Lighting Engine & Wallpaper Extraction sandbox page.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 
 use egui::{
-    Align, Color32, ColorImage, CornerRadius, Id, Layout, Margin, Pos2, Rect, RichText, Sense,
-    Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, vec2,
+    Align, Color32, ColorImage, CornerRadius, Event, Id, Key, Layout, Margin, Pos2, Rect,
+    RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, vec2,
 };
 use egui_twoui::prelude::*;
 
@@ -45,10 +46,16 @@ struct CachedWallpaper {
     palette: AmbientPalette,
 }
 
+struct PendingImageLoad {
+    label: String,
+    rx: mpsc::Receiver<Result<(String, ColorImage, AmbientPalette), String>>,
+}
+
 pub(crate) struct AmbientSandboxState {
     pub(crate) stage_tab: usize, // 0: Orbs, 1: Top Wash, 2: Card Aura, 3: Key Halo
     pub(crate) selected_builtin: BuiltinWallpaper,
     pub(crate) custom_loaded: Option<CachedWallpaper>,
+    pending_load: Option<PendingImageLoad>,
     pub(crate) builtins: Vec<Option<CachedWallpaper>>,
     pub(crate) path_input: String,
     pub(crate) error_message: Option<String>,
@@ -77,6 +84,7 @@ impl Default for AmbientSandboxState {
             stage_tab: 0,
             selected_builtin: BuiltinWallpaper::Aurora,
             custom_loaded: None,
+            pending_load: None,
             builtins: Vec::new(),
             path_input: String::new(),
             error_message: None,
@@ -152,41 +160,79 @@ impl AmbientSandboxState {
         self.selected_orb_idx = self.selected_orb_idx.min(self.custom_orbs.len().saturating_sub(1));
     }
 
-    fn load_image_bytes(&mut self, ctx: &egui::Context, name: &str, bytes: &[u8]) {
-        match image::load_from_memory(bytes) {
-            Ok(dyn_img) => {
+    fn poll_pending_load(&mut self, ctx: &egui::Context) {
+        let Some(pending) = &self.pending_load else {
+            return;
+        };
+        match pending.rx.try_recv() {
+            Ok(Ok((name, tex_img, palette))) => {
+                let texture = ctx.load_texture("twoui_amb_custom_wp", tex_img, TextureOptions::LINEAR);
+                self.custom_loaded = Some(CachedWallpaper {
+                    label: name,
+                    texture,
+                    palette,
+                });
+                self.error_message = None;
+                self.pending_load = None;
+                self.apply_active_source(ctx.global_style().visuals.dark_mode);
+            }
+            Ok(Err(err)) => {
+                self.error_message = Some(err);
+                self.pending_load = None;
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint();
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.error_message = Some("Image loader worker exited unexpectedly".to_owned());
+                self.pending_load = None;
+            }
+        }
+    }
+
+    fn spawn_decode_job(
+        &mut self,
+        ctx: &egui::Context,
+        label: String,
+        loader: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,
+    ) {
+        let (tx, rx) = mpsc::channel();
+        let name_for_thread = label.clone();
+        self.pending_load = Some(PendingImageLoad {
+            label: label.clone(),
+            rx,
+        });
+        self.error_message = None;
+        ctx.request_repaint();
+
+        std::thread::spawn(move || {
+            let result = (|| {
+                let bytes = loader()?;
+                let dyn_img = image::load_from_memory(&bytes)
+                    .map_err(|err| format!("Unsupported image ({name_for_thread}): {err}"))?;
                 let rgba_img = dyn_img.to_rgba8();
                 let (w, h) = rgba_img.dimensions();
                 if w == 0 || h == 0 {
-                    self.error_message = Some(format!("Empty image: {name}"));
-                    return;
+                    return Err(format!("Empty image: {name_for_thread}"));
                 }
-                let color_img = ColorImage::from_rgba_unmultiplied(
-                    [w as usize, h as usize],
-                    rgba_img.as_raw(),
-                );
+                let color_img =
+                    ColorImage::from_rgba_unmultiplied([w as usize, h as usize], rgba_img.as_raw());
                 let palette = AmbientPalette::from_image(&color_img);
                 let preview = dyn_img
                     .resize_to_fill(160, 104, image::imageops::FilterType::Triangle)
                     .to_rgba8();
                 let (pw, ph) = preview.dimensions();
-                let tex_img = ColorImage::from_rgba_unmultiplied(
-                    [pw as usize, ph as usize],
-                    preview.as_raw(),
-                );
-                let texture = ctx.load_texture("twoui_amb_custom_wp", tex_img, TextureOptions::LINEAR);
-                self.custom_loaded = Some(CachedWallpaper {
-                    label: name.to_owned(),
-                    texture,
-                    palette,
-                });
-                self.error_message = None;
-                self.apply_active_source(ctx.global_style().visuals.dark_mode);
-            }
-            Err(err) => {
-                self.error_message = Some(format!("Unsupported image ({name}): {err}"));
-            }
-        }
+                let tex_img =
+                    ColorImage::from_rgba_unmultiplied([pw as usize, ph as usize], preview.as_raw());
+                Ok((name_for_thread, tex_img, palette))
+            })();
+            let _ = tx.send(result);
+        });
+    }
+
+    fn load_image_bytes(&mut self, ctx: &egui::Context, name: &str, bytes: &[u8]) {
+        let owned = bytes.to_vec();
+        self.spawn_decode_job(ctx, name.to_owned(), move || Ok(owned));
     }
 
     fn load_image_path(&mut self, ctx: &egui::Context, raw_path: &str) {
@@ -195,19 +241,15 @@ impl AmbientSandboxState {
             self.error_message = Some("Enter an image path or drop a file".to_owned());
             return;
         }
-        let path = Path::new(trimmed);
-        match std::fs::read(path) {
-            Ok(bytes) => {
-                let name = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("wallpaper");
-                self.load_image_bytes(ctx, name, &bytes);
-            }
-            Err(err) => {
-                self.error_message = Some(format!("Cannot read file: {err}"));
-            }
-        }
+        let path = PathBuf::from(trimmed);
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("wallpaper")
+            .to_owned();
+        self.spawn_decode_job(ctx, name, move || {
+            std::fs::read(&path).map_err(|err| format!("Cannot read file: {err}"))
+        });
     }
 
     fn press_calc_key(&mut self, key: &str) {
@@ -270,6 +312,7 @@ impl ShowcaseApp {
     pub(crate) fn render_ambient_page(&mut self, ui: &mut Ui) {
         let dark_mode = ui.style().visuals.dark_mode;
         self.ambient.ensure_builtins(ui.ctx());
+        self.ambient.poll_pending_load(ui.ctx());
 
         // Handle dropped image files onto the window.
         let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
@@ -295,6 +338,7 @@ impl ShowcaseApp {
 
         SectionHeader::new("Wallpaper Palette").show(ui);
         let mut clicked_builtin: Option<BuiltinWallpaper> = None;
+        let mut clear_custom = false;
         let mut trigger_reset = false;
         let mut trigger_apply = false;
         let mut applied_accent_choice = Color32::TRANSPARENT;
@@ -330,7 +374,12 @@ impl ShowcaseApp {
                     }
 
                     if let Some(custom) = &self.ambient.custom_loaded {
-                        let _ = wallpaper_tile(ui, custom.texture.id(), &custom.label, true);
+                        if wallpaper_tile(ui, custom.texture.id(), &custom.label, true)
+                            .on_hover_text("Click to remove custom wallpaper")
+                            .clicked()
+                        {
+                            clear_custom = true;
+                        }
                     }
                 });
 
@@ -354,6 +403,17 @@ impl ShowcaseApp {
                         self.ambient.load_image_path(ui.ctx(), &path);
                     }
                 });
+
+                if let Some(pending) = &self.ambient.pending_load {
+                    ui.horizontal(|ui| {
+                        ui.add(TwoUiSpinner::indeterminate(SpinnerSize::Small));
+                        ui.label(
+                            RichText::new(format!("Loading {}...", pending.label))
+                                .size(12.5)
+                                .color(theme_from_ui(ui).palette.text_muted),
+                        );
+                    });
+                }
 
                 if let Some(err) = &self.ambient.error_message {
                     let err_color = theme_from_ui(ui).palette.functional_red;
@@ -393,6 +453,10 @@ impl ShowcaseApp {
                 });
             });
 
+        if clear_custom {
+            self.ambient.custom_loaded = None;
+            self.ambient.apply_active_source(dark_mode);
+        }
         if let Some(kind) = clicked_builtin {
             self.ambient.custom_loaded = None;
             self.ambient.selected_builtin = kind;
@@ -488,10 +552,13 @@ impl ShowcaseApp {
                 stage_rect.min.y + orb_center.y * stage_rect.height(),
             );
             let handle_rect = Rect::from_center_size(pos, vec2(26.0, 26.0));
-            let resp = ui.interact(
-                handle_rect,
-                Id::unique(("ambient_orb_drag", idx)),
-                Sense::drag().union(Sense::click()),
+            let resp = apply_interactive_cursor(
+                ui.interact(
+                    handle_rect,
+                    Id::unique(("ambient_orb_drag", idx)),
+                    Sense::drag().union(Sense::click()),
+                ),
+                true,
             );
             if resp.drag_started() || resp.clicked() {
                 self.ambient.selected_orb_idx = idx;
@@ -504,21 +571,62 @@ impl ShowcaseApp {
                     .clamp(0.04, 0.96);
                 self.ambient.custom_orbs[idx].center = Pos2::new(nx, ny);
             }
+            if resp.has_focus() {
+                let step = 0.03;
+                let mut dx = 0.0f32;
+                let mut dy = 0.0f32;
+                ui.input(|i| {
+                    if i.key_pressed(Key::ArrowLeft) {
+                        dx -= step;
+                    }
+                    if i.key_pressed(Key::ArrowRight) {
+                        dx += step;
+                    }
+                    if i.key_pressed(Key::ArrowUp) {
+                        dy -= step;
+                    }
+                    if i.key_pressed(Key::ArrowDown) {
+                        dy += step;
+                    }
+                });
+                if dx != 0.0 || dy != 0.0 {
+                    let c = &mut self.ambient.custom_orbs[idx].center;
+                    c.x = (c.x + dx).clamp(0.04, 0.96);
+                    c.y = (c.y + dy).clamp(0.04, 0.96);
+                }
+            }
 
             let selected = self.ambient.selected_orb_idx == idx;
-            let ring_color = if selected {
-                Color32::WHITE
+            let outer_contrast = if selected {
+                theme.palette.primary_high
             } else {
-                Color32::from_rgba_unmultiplied(255, 255, 255, 160)
+                theme.palette.outline
             };
+            let inner_contrast = contrast_foreground(orb_color);
             ui.painter()
                 .circle_filled(pos, if selected { 9.0 } else { 7.0 }, orb_color);
-            ui.painter()
-                .circle_stroke(pos, if selected { 11.5 } else { 9.5 }, Stroke::new(1.8, ring_color));
+            ui.painter().circle_stroke(
+                pos,
+                if selected { 10.0 } else { 8.0 },
+                Stroke::new(1.5, inner_contrast),
+            );
+            ui.painter().circle_stroke(
+                pos,
+                if selected { 12.0 } else { 10.0 },
+                Stroke::new(1.8, outer_contrast),
+            );
+            if resp.has_focus() {
+                paint_focus_ring(
+                    ui,
+                    Rect::from_center_size(pos, vec2(22.0, 22.0)),
+                    CornerRadius::same(11),
+                    &theme.palette,
+                );
+            }
         }
     }
 
-    fn render_card_aura_stage(&self, ui: &mut Ui, dark_mode: bool) {
+    fn render_card_aura_stage(&mut self, ui: &mut Ui, dark_mode: bool) {
         let theme = theme_from_ui(ui);
         let stage_bg = if dark_mode {
             Color32::from_rgb(7, 8, 12)
@@ -561,19 +669,80 @@ impl ShowcaseApp {
             font_id(ui, 20.0, TwoUiFontWeight::SemiBold),
             theme.palette.text_primary,
         );
-        ui.painter().circle_filled(
+        ui.painter().text(
+            Pos2::new(card_rect.max.x - 24.0, card_rect.max.y - 48.0),
+            egui::Align2::RIGHT_TOP,
+            format!("Aura x{:.2}", self.ambient.intensity),
+            font_id(ui, 13.0, TwoUiFontWeight::Medium),
+            theme.palette.text_muted,
+        );
+        let emblem_rect = Rect::from_center_size(
             Pos2::new(card_rect.center().x, card_rect.center().y - 16.0),
+            vec2(48.0, 48.0),
+        );
+        let emblem_resp = apply_interactive_cursor(
+            ui.interact(
+                emblem_rect,
+                Id::unique("ambient_card_aura_emblem"),
+                Sense::click(),
+            ),
+            true,
+        )
+        .on_hover_text("Click to cycle aura intensity");
+        if emblem_resp.clicked() {
+            self.ambient.intensity = if self.ambient.intensity < 0.85 {
+                1.0
+            } else if self.ambient.intensity < 1.2 {
+                1.35
+            } else {
+                0.65
+            };
+        }
+        ui.painter().circle_filled(
+            emblem_rect.center(),
             22.0,
             Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 64),
         );
         ui.painter().circle_stroke(
-            Pos2::new(card_rect.center().x, card_rect.center().y - 16.0),
+            emblem_rect.center(),
             22.0,
             Stroke::new(1.5, accent),
         );
+        TwoUiIcon::EdgeLight.paint(
+            ui,
+            Rect::from_center_size(emblem_rect.center(), vec2(22.0, 22.0)),
+            accent,
+        );
+        if emblem_resp.has_focus() {
+            paint_focus_ring(ui, emblem_rect, CornerRadius::same(24), &theme.palette);
+        }
     }
 
     fn render_key_halo_stage(&mut self, ui: &mut Ui, dark_mode: bool) {
+        if !ui.ctx().wants_keyboard_input() {
+            let events = ui.input(|i| i.events.clone());
+            for ev in events {
+                if let Event::Text(text) = ev {
+                    for ch in text.chars() {
+                        match ch {
+                            '0'..='9' | '.' | '+' | '-' | '*' | '/' | '=' => {
+                                let mut buf = [0u8; 4];
+                                self.ambient.press_calc_key(ch.encode_utf8(&mut buf));
+                            }
+                            'c' | 'C' => self.ambient.press_calc_key("C"),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            if ui.input(|i| i.key_pressed(Key::Enter)) {
+                self.ambient.press_calc_key("=");
+            } else if ui.input(|i| i.key_pressed(Key::Backspace)) {
+                self.ambient.press_calc_key("<-");
+            } else if ui.input(|i| i.key_pressed(Key::Escape)) {
+                self.ambient.press_calc_key("C");
+            }
+        }
         let theme = theme_from_ui(ui);
         let board_bg = if dark_mode {
             Color32::from_rgb(8, 9, 12)
@@ -635,6 +804,7 @@ impl ShowcaseApp {
                                     };
                                     let (rect, resp) =
                                         ui.allocate_exact_size(vec2(w, key_size), Sense::click());
+                                    let resp = apply_interactive_cursor(resp, true);
                                     let rounding = CornerRadius::same(29);
                                     let hovered = resp.hovered();
                                     let pressed = resp.is_pointer_button_down_on();
@@ -672,7 +842,7 @@ impl ShowcaseApp {
                                     ui.painter().rect_filled(rect, rounding, key_fill);
 
                                     let text_color = if is_equals {
-                                        Color32::WHITE
+                                        contrast_foreground(op_role)
                                     } else if is_clear {
                                         red_role
                                     } else if is_op {
@@ -680,6 +850,9 @@ impl ShowcaseApp {
                                     } else {
                                         theme.palette.text_primary
                                     };
+                                    if resp.has_focus() {
+                                        paint_focus_ring(ui, rect, rounding, &theme.palette);
+                                    }
                                     ui.painter().text(
                                         rect.center(),
                                         egui::Align2::CENTER_CENTER,
@@ -806,6 +979,7 @@ fn wallpaper_tile(
 ) -> egui::Response {
     let size = vec2(84.0, 56.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let resp = apply_interactive_cursor(resp, true);
     let rounding = CornerRadius::same(12);
     ui.painter().image(
         tex_id,
@@ -838,10 +1012,14 @@ fn wallpaper_tile(
         ui.painter()
             .rect_stroke(rect, rounding, Stroke::new(2.2, primary), StrokeKind::Outside);
     }
+    if resp.has_focus() {
+        paint_focus_ring(ui, rect, rounding, &theme_from_ui(ui).palette);
+    }
     resp
 }
 
 fn swatch_pair(ui: &mut Ui, label: &str, colors: &[Color32], muted: Color32) {
+    let stroke_col = theme_from_ui(ui).palette.outline;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
         ui.label(RichText::new(label).size(12.5).color(muted));
@@ -851,7 +1029,7 @@ fn swatch_pair(ui: &mut Ui, label: &str, colors: &[Color32], muted: Color32) {
             ui.painter().circle_stroke(
                 r.center(),
                 8.5,
-                Stroke::new(0.8, Color32::from_rgba_unmultiplied(255, 255, 255, 55)),
+                Stroke::new(0.8, stroke_col),
             );
         }
     });

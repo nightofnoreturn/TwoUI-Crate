@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, StrokeKind,
-    Ui, Vec2, Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
+    Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    font_id, interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect,
-    theme_from_ui, tokens::dimens, TwoUiFontWeight,
+    apply_interactive_cursor, font_id, interaction_factors, interactive_fill, paint_focus_ring,
+    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens, TwoUiFontWeight,
 };
 
 use crate::progress::TwoUiSpinner;
@@ -179,10 +179,8 @@ impl Widget for TwoUiButton {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let response = apply_interactive_cursor(response, is_enabled);
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
@@ -263,6 +261,9 @@ impl Widget for TwoUiButton {
                 .rect(rect, radius, final_fill, final_border, StrokeKind::Inside);
             if is_enabled {
                 paint_touch_ripple(ui, rect, radius, p, &response);
+                if response.has_focus() {
+                    paint_focus_ring(ui, rect, radius, p);
+                }
             }
 
             if self.loading {

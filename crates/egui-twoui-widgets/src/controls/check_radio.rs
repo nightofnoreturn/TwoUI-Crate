@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use egui::{
-    pos2, vec2, CursorIcon, Galley, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget,
-    WidgetInfo,
+    pos2, vec2, Galley, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_spring, animate_toggle, cubic_bezier, ease_elastic_40, ease_sine_out_70,
-    ease_sine_out_80, font_id, interaction_factors, theme_from_ui, SpringConfig, TwoUiFontWeight,
-    TwoUiPalette,
+    animate_spring, animate_toggle, apply_interactive_cursor, cubic_bezier, ease_elastic_40,
+    ease_sine_out_70, ease_sine_out_80, font_id, interaction_factors, paint_focus_ring,
+    theme_from_ui, SpringConfig, TwoUiFontWeight, TwoUiPalette,
 };
 
 const CONTROL_BOX_SIZE: f32 = 22.0;
@@ -161,11 +160,9 @@ impl Widget for TwoUiCheckBox<'_> {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
         let is_enabled = self.enabled && ui.is_enabled();
-        let (rect, mut response, text_galley) =
+        let (rect, response, text_galley) =
             layout_control(ui, self.label.as_deref(), is_enabled, p);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let mut response = apply_interactive_cursor(response, is_enabled);
 
         if is_enabled && response.clicked() {
             *self.checked = !*self.checked;
@@ -196,6 +193,11 @@ impl Widget for TwoUiCheckBox<'_> {
                 is_enabled,
                 press_t,
             );
+            if is_enabled && response.has_focus() {
+                let focus_r =
+                    Rect::from_center_size(circle_center, vec2(CONTROL_BOX_SIZE, CONTROL_BOX_SIZE));
+                paint_focus_ring(ui, focus_r, egui::CornerRadius::same(11), p);
+            }
 
             paint_control_label(ui, rect, text_galley, is_enabled, p);
         }
@@ -290,11 +292,9 @@ impl Widget for TwoUiRadioButton {
         let theme = theme_from_ui(ui);
         let p = &theme.palette;
         let is_enabled = self.enabled && ui.is_enabled();
-        let (rect, mut response, text_galley) =
+        let (rect, response, text_galley) =
             layout_control(ui, self.label.as_deref(), is_enabled, p);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let response = apply_interactive_cursor(response, is_enabled);
 
         if ui.is_rect_visible(rect) {
             let (press_t, _) = if is_enabled {
@@ -319,6 +319,10 @@ impl Widget for TwoUiRadioButton {
                 is_enabled,
                 press_t,
             );
+            if is_enabled && response.has_focus() {
+                let focus_r = Rect::from_center_size(center, vec2(20.0, 20.0));
+                paint_focus_ring(ui, focus_r, egui::CornerRadius::same(10), p);
+            }
             paint_control_label(ui, rect, text_galley, is_enabled, p);
         }
 

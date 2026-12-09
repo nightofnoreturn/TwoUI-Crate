@@ -1,13 +1,13 @@
 //! Compact floating vertical capsule pill mode for [`super::TwoUiDrawer`].
 
 use egui::{
-    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Area, CornerRadius, CursorIcon, Id, Layout,
-    Order, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Area, CornerRadius, Id, Layout, Order,
+    Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    dimens, interaction_factors, paint_frosted_surface_elevated, paint_touch_ripple,
-    ElevationTier, TwoUiTheme,
+    apply_interactive_cursor, dimens, interaction_factors, paint_focus_ring,
+    paint_frosted_surface_elevated, paint_touch_ripple, ElevationTier, TwoUiTheme,
 };
 
 use super::{paint_drawer_dots, DrawerEntry};
@@ -226,9 +226,7 @@ fn render_compact_slots(
                 let is_sel = !*is_header_action && *selected_id == *id;
                 let (slot_rect, resp) =
                     ui.allocate_exact_size(Vec2::splat(slot_size), Sense::click());
-                let resp = resp
-                    .on_hover_cursor(CursorIcon::PointingHand)
-                    .on_hover_text(*label);
+                let resp = apply_interactive_cursor(resp, true).on_hover_text(*label);
 
                 if compact_t > 0.25 && resp.clicked() {
                     if *is_header_action {
@@ -257,6 +255,9 @@ fn render_compact_slots(
                         );
                     }
                     paint_touch_ripple(ui, slot_rect, slot_radius, p, &resp);
+                    if resp.has_focus() {
+                        paint_focus_ring(ui, slot_rect, slot_radius, p);
+                    }
 
                     let icon_col = (if is_sel {
                         p.primary_high

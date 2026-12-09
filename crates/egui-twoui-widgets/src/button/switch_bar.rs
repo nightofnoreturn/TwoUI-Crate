@@ -3,7 +3,8 @@ use egui::{
     Widget, WidgetInfo,
 };
 use egui_twoui_tokens::{
-    interaction_factors, interactive_fill, recoil_rect, theme_from_ui, tokens::dimens,
+    apply_interactive_cursor, interaction_factors, interactive_fill, paint_focus_ring,
+    recoil_rect, theme_from_ui, tokens::dimens,
 };
 
 use crate::{controls::TwoUiSwitch, progress::TwoUiSpinner};
@@ -45,8 +46,15 @@ impl Widget for TwoUiSwitchBar<'_> {
         let width = ui.available_width().max(120.0);
         let height = dimens::SWITCH_BAR_HEIGHT;
 
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
-        if response.clicked() {
+        let is_enabled = ui.is_enabled();
+        let sense = if is_enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let mut response = apply_interactive_cursor(response, is_enabled);
+        if is_enabled && response.clicked() {
             *self.checked = !*self.checked;
             response.mark_changed();
         }
@@ -72,6 +80,14 @@ impl Widget for TwoUiSwitchBar<'_> {
                 CornerRadius::same(dimens::ROUNDED_CORNER_RADIUS),
                 fill,
             );
+            if is_enabled && response.has_focus() {
+                paint_focus_ring(
+                    ui,
+                    paint_rect,
+                    CornerRadius::same(dimens::ROUNDED_CORNER_RADIUS),
+                    p,
+                );
+            }
 
             let label = if *self.checked {
                 &self.on_label

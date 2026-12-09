@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Id, Rect, Sense, Stroke, Ui,
-    Vec2,
+    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Sense, Stroke, Ui, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    concentric_radius, interaction_factors, interactive_fill, paint_floating_capsule,
-    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens,
+    apply_interactive_cursor, concentric_radius, interaction_factors, interactive_fill,
+    paint_floating_capsule, paint_focus_ring, paint_touch_ripple, recoil_rect, theme_from_ui,
+    tokens::dimens,
 };
 
 /// Segment descriptor for [`TwoUiDividerButtonLayout`].
@@ -127,14 +127,14 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
             } else {
                 Sense::hover()
             };
-            let mut resp = ui.interact(
-                slot_rect,
-                Id::unique((self.id_salt, "twoui_div_btn", i)),
-                sense,
+            let resp = apply_interactive_cursor(
+                ui.interact(
+                    slot_rect,
+                    Id::unique((self.id_salt, "twoui_div_btn", i)),
+                    sense,
+                ),
+                item.enabled,
             );
-            if item.enabled {
-                resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-            }
             if item.enabled && resp.clicked() {
                 clicked = Some(i);
             }
@@ -167,6 +167,9 @@ impl<'a> TwoUiDividerButtonLayout<'a> {
                 }
                 if item.enabled {
                     paint_touch_ripple(ui, pill_rect, inner_r, p, &resp);
+                    if resp.has_focus() {
+                        paint_focus_ring(ui, pill_rect, inner_r, p);
+                    }
                 }
 
                 let fg = if !item.enabled {

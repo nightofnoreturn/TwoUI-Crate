@@ -91,7 +91,7 @@ impl ShowcaseApp {
 
         let grid_items = [
             GridMenuItem::new("Share", TwoUiIcon::Share).tooltip("Share workspace"),
-            GridMenuItem::new("Edit", TwoUiIcon::Edit).badge("N"),
+            GridMenuItem::new("Edit", TwoUiIcon::Edit),
             GridMenuItem::new("Filter", TwoUiIcon::Filter),
             GridMenuItem::new("Star", TwoUiIcon::Star),
             GridMenuItem::new("QR Code", TwoUiIcon::QrCode),

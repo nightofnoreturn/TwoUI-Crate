@@ -1,11 +1,12 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Frame, Key, Margin, Popup,
-    Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
+    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Frame, Key, Margin, Popup, Rect,
+    Response, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, interactive_fill, paint_touch_ripple, recoil_rect, show_frosted_frame,
-    theme_from_ui, tokens::dimens, ElevationTier,
+    apply_interactive_cursor, interaction_factors, interactive_fill, paint_focus_ring,
+    paint_touch_ripple, recoil_rect, show_frosted_frame, theme_from_ui, tokens::dimens,
+    ElevationTier,
 };
 
 /// Pill dropdown selector (`26dp` rounded popup menu with checkmark).
@@ -53,9 +54,9 @@ impl<'a> TwoUiDropdown<'a> {
             let btn_w = (galley.size().x + 48.0).max(110.0);
             let btn_h = 38.0;
 
+            let is_enabled = ui.is_enabled();
             let (rect, mut response) = ui.allocate_exact_size(vec2(btn_w, btn_h), Sense::click());
-            let response_cursor = response.on_hover_cursor(CursorIcon::PointingHand);
-            response = response_cursor;
+            response = apply_interactive_cursor(response, is_enabled);
             if ui.is_rect_visible(rect) {
                 let (press_t, hover_t) = interaction_factors(ui, &response);
                 let paint_rect = recoil_rect(rect, press_t, 1.0);
@@ -63,6 +64,9 @@ impl<'a> TwoUiDropdown<'a> {
                 let bg = interactive_fill(p.surface_container, p, hover_t, 0.0);
                 ui.painter().rect_filled(paint_rect, pill_r, bg);
                 paint_touch_ripple(ui, paint_rect, pill_r, p, &response);
+                if is_enabled && response.has_focus() {
+                    paint_focus_ring(ui, paint_rect, pill_r, p);
+                }
 
                 ui.painter().galley(
                     pos2(

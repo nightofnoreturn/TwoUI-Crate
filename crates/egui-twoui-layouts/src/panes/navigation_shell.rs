@@ -1,12 +1,13 @@
 use egui::{
-    pos2, vec2, Align, Area, Context, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin,
-    Order, Rect, Response, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
+    pos2, vec2, Align, Area, Context, CornerRadius, Frame, Id, Key, Layout, Margin, Order, Rect,
+    Response, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_presence_ctx, animate_toggle, ease_release, font_id, font_id_for,
-    interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect, show_frosted_frame,
-    show_optional_frosted_frame, theme_from_ctx, theme_from_ui, ElevationTier, TwoUiFontWeight,
+    animate_presence_ctx, animate_toggle, apply_interactive_cursor, ease_release, font_id,
+    font_id_for, interaction_factors, paint_focus_ring, paint_state_overlay, paint_touch_ripple,
+    recoil_rect, show_frosted_frame, show_optional_frosted_frame, theme_from_ctx, theme_from_ui,
+    ElevationTier, TwoUiFontWeight,
 };
 use egui_twoui_widgets::{
     button::TwoUiIconButton,
@@ -100,7 +101,7 @@ impl<'a> TwoUiNavigationRail<'a> {
                             let is_sel = *self.selected == idx;
                             let (rect, mut resp) =
                                 ui.allocate_exact_size(vec2(item_w, item_h), Sense::click());
-                            resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                            resp = apply_interactive_cursor(resp, true);
                             if !self.expanded {
                                 resp = resp.on_hover_text(item.label);
                             }
@@ -133,6 +134,9 @@ impl<'a> TwoUiNavigationRail<'a> {
                                     paint_state_overlay(ui, draw_r, rr, p, ht, 0.0);
                                 }
                                 paint_touch_ripple(ui, draw_r, rr, p, &resp);
+                                if resp.has_focus() {
+                                    paint_focus_ring(ui, draw_r, rr, p);
+                                }
 
                                 let fg = p.text_secondary.lerp_to_gamma(p.primary_high, sel_t);
                                 let ic_active = is_sel

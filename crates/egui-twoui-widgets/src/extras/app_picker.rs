@@ -207,6 +207,18 @@ impl<'a> TwoUiAppPicker<'a> {
     pub fn show(mut self, ui: &mut Ui) -> AppPickerResponse {
         let count = self.entries.len().min(self.selected.len());
         if count == 0 {
+            CardSection::new()
+                .inner_margin(Margin::symmetric(16, 20))
+                .show(ui, |ui| {
+                    let p = theme_from_ui(ui).palette;
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new("No items found")
+                                .font(font_id(ui, 14.0, TwoUiFontWeight::Medium))
+                                .color(p.text_muted),
+                        );
+                    });
+                });
             return AppPickerResponse::default();
         }
 

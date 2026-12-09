@@ -58,11 +58,22 @@ impl ShowcaseApp {
             ui.add_space(14.0);
             let links = ["GitHub Repository", "Documentation", "Licenses"];
             if let Some(idx) = RelativeLinksCard::new(&links).show(ui) {
-                if idx == 2 {
-                    self.licenses_sheet_open = true;
-                } else {
-                    self.toast
-                        .show_message(ui.ctx(), "github.com/nightofnoreturn/TwoUI-Crate", 2.0);
+                match idx {
+                    0 => {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(
+                            "https://github.com/nightofnoreturn/TwoUI-Crate",
+                        ));
+                        self.toast.show_message(ui.ctx(), "Opened repository in browser", 2.0);
+                    }
+                    1 => {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(
+                            "https://nightofnoreturn.github.io/TwoUI-Crate/",
+                        ));
+                        self.toast.show_message(ui.ctx(), "Opened documentation in browser", 2.0);
+                    }
+                    _ => {
+                        self.licenses_sheet_open = true;
+                    }
                 }
             }
         } else {
@@ -80,8 +91,11 @@ impl ShowcaseApp {
                 if idx == 0 {
                     self.licenses_sheet_open = true;
                 } else {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(
+                        "https://github.com/nightofnoreturn/TwoUI-Crate",
+                    ));
                     self.toast
-                        .show_message(ui.ctx(), "github.com/nightofnoreturn/TwoUI-Crate", 2.4);
+                        .show_message(ui.ctx(), "Opened repository in browser", 2.0);
                 }
             }
         }

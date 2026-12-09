@@ -207,7 +207,7 @@ impl ShowcaseApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                     let chip_labels = [
-                        ("Trending", Some(TwoUiIcon::Star)),
+                        ("Bookmarks", Some(TwoUiIcon::Bookmark)),
                         ("Bluetooth", Some(TwoUiIcon::Bluetooth)),
                         ("Alerts", Some(TwoUiIcon::Bell)),
                         ("Recent", None),
@@ -261,31 +261,83 @@ impl ShowcaseApp {
                 if fback {
                     self.floating_search_query.clear();
                 }
+
+                let active_q = if !self.floating_search_query.trim().is_empty() {
+                    self.floating_search_query.trim().to_ascii_lowercase()
+                } else {
+                    self.search_query.trim().to_ascii_lowercase()
+                };
+                if !active_q.is_empty() {
+                    let catalog = [
+                        "Buttons",
+                        "Switches",
+                        "CheckBox",
+                        "Radio",
+                        "Chips",
+                        "Dropdown",
+                        "AutoComplete",
+                        "Dialogs",
+                        "SnackBar",
+                        "RatingBar",
+                    ];
+                    let matches: Vec<&str> = catalog
+                        .into_iter()
+                        .filter(|item| item.to_ascii_lowercase().contains(&active_q))
+                        .collect();
+                    if matches.is_empty() {
+                        ui.label(
+                            egui::RichText::new("No matching controls")
+                                .size(13.0)
+                                .color(theme_from_ui(ui).palette.text_muted),
+                        );
+                    } else {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                            for hit in matches {
+                                if ui.add(TwoUiChip::new(hit)).clicked() {
+                                    self.toast.show_message(ui.ctx(), hit, 1.4);
+                                }
+                            }
+                        });
+                    }
+                }
             });
 
         SectionHeader::new("Custom Item Views").show(ui);
         CardSection::new().show(ui, |ui| {
-            ui.add(CardItem::new("CardItemView"));
-            ui.add(
-                CardItem::new("CardItem with Chevron")
-                    .badge("N")
-                    .chevron()
-                    .top_divider(true),
-            );
+            if ui.add(CardItem::new("CardItemView")).clicked() {
+                self.toast.show_message(ui.ctx(), "Opened CardItemView", 1.5);
+            }
+            if ui
+                .add(
+                    CardItem::new("CardItem with Chevron")
+                        .chevron()
+                        .top_divider(true),
+                )
+                .clicked()
+            {
+                self.page_id = Page::Navigation.id();
+            }
             SwitchItem::new(&mut self.separate_switch_val, "Separate SwitchItem")
                 .summary_states("On", "Off")
                 .separate_switch(true)
                 .user_updatable_summary(true)
                 .top_divider(true)
                 .show(ui);
-            ui.add(
-                CardItem::new("CardItem with Icon")
-                    .icon(TwoUiIcon::Star)
-                    .icon_tint(theme_from_ui(ui).palette.primary_high)
-                    .trailing_text("Detail")
-                    .full_width_divider(true)
-                    .top_divider(true),
-            );
+            if ui
+                .add(
+                    CardItem::new("CardItem with Icon")
+                        .icon(TwoUiIcon::Folder)
+                        .icon_tint(theme_from_ui(ui).palette.primary_high)
+                        .trailing_text("Detail")
+                        .full_width_divider(true)
+                        .top_divider(true),
+                )
+                .clicked()
+            {
+                self.toast
+                    .show_message(ui.ctx(), "Selected folder detail", 1.5);
+            }
             SwitchItem::new(&mut self.icon_switch_val, "SwitchItem with Icon")
                 .icon(TwoUiIcon::Bell)
                 .summary_states("On", "Muted")

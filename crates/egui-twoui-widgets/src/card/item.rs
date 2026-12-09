@@ -1,10 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Rect, Response, Role, Sense,
-    Ui, Vec2, Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Rect, Response, Role, Sense, Ui, Vec2,
+    Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, paint_state_overlay, recoil_rect, theme_from_ui, tokens::dimens,
+    apply_interactive_cursor, interaction_factors, paint_focus_ring, paint_state_overlay,
+    recoil_rect, theme_from_ui, tokens::dimens,
 };
 
 use super::{layout_row_galleys, paint_divider, DividerInset};
@@ -167,10 +168,8 @@ impl Widget for CardItem {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let response = apply_interactive_cursor(response, is_enabled);
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
@@ -179,14 +178,19 @@ impl Widget for CardItem {
                 (0.0, 0.0)
             };
 
+            let item_bg_rect = recoil_rect(rect, press_t, 1.0).shrink2(vec2(6.0, 2.0));
+            let item_bg_r = CornerRadius::same(20);
             paint_state_overlay(
                 ui,
-                recoil_rect(rect, press_t, 1.0).shrink2(vec2(6.0, 2.0)),
-                CornerRadius::same(20),
+                item_bg_rect,
+                item_bg_r,
                 p,
                 hover_t,
                 press_t,
             );
+            if is_enabled && response.has_focus() {
+                paint_focus_ring(ui, item_bg_rect, item_bg_r, p);
+            }
 
             let content_rect = recoil_rect(rect, press_t, 1.0);
             let mut cursor_x = content_rect.left() + left_pad;

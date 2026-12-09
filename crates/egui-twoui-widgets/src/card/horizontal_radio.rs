@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, CornerRadius, CursorIcon, Key, Rect, Response, Role, Sense, Stroke, Ui, Vec2,
-    WidgetInfo,
+    pos2, vec2, CornerRadius, Key, Rect, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_toggle, ease_release, font_id, interaction_factors, paint_state_overlay,
-    paint_touch_ripple, recoil_rect, theme_from_ui, TwoUiFontWeight,
+    animate_toggle, apply_interactive_cursor, ease_release, font_id, interaction_factors,
+    paint_focus_ring, paint_state_overlay, paint_touch_ripple, recoil_rect, theme_from_ui,
+    TwoUiFontWeight,
 };
 
 use crate::controls::TwoUiRadioButton;
@@ -137,10 +137,8 @@ impl<'a> HorizontalRadioGroup<'a> {
                     } else {
                         Sense::hover()
                     };
-                    let (rect, mut resp) = ui.allocate_exact_size(vec2(tile_w, tile_h), sense);
-                    if item_enabled {
-                        resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-                    }
+                    let (rect, resp) = ui.allocate_exact_size(vec2(tile_w, tile_h), sense);
+                    let resp = apply_interactive_cursor(resp, item_enabled);
 
                     if item_enabled && resp.clicked() && *self.selected != idx {
                         *self.selected = idx;
@@ -172,6 +170,9 @@ impl<'a> HorizontalRadioGroup<'a> {
                         if item_enabled {
                             paint_state_overlay(ui, paint_r, rr, p, ht, 0.0);
                             paint_touch_ripple(ui, paint_r, rr, p, &resp);
+                            if resp.has_focus() {
+                                paint_focus_ring(ui, paint_r, rr, p);
+                            }
                         }
 
                         let alpha = if item_enabled { 1.0 } else { 0.42 };
@@ -248,7 +249,7 @@ impl<'a> HorizontalRadioGroup<'a> {
             });
 
             let mut out = combined.expect("non-empty horizontal radio group");
-            if group_enabled && out.hovered() {
+            if group_enabled && (out.hovered() || out.has_focus()) {
                 if ui.input(|i| i.key_pressed(Key::ArrowRight)) && *self.selected + 1 < count {
                     let next = *self.selected + 1;
                     if self.items[next].enabled {

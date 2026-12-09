@@ -1,10 +1,10 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, Id, Rect, Response, Role, Sense, Ui, Vec2,
-    Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, Id, Rect, Response, Role, Sense, Ui, Vec2, Widget,
+    WidgetInfo,
 };
 use egui_twoui_tokens::{
-    animate_spring, animate_toggle, ease_release, font_id, interaction_factors, theme_from_ui,
-    SpringConfig, TwoUiFontWeight,
+    animate_spring, animate_toggle, apply_interactive_cursor, ease_release, font_id,
+    interaction_factors, paint_focus_ring, theme_from_ui, SpringConfig, TwoUiFontWeight,
 };
 
 /// Animated pill toggle switch.
@@ -129,10 +129,8 @@ impl Widget for TwoUiSwitch<'_> {
             let min_w = Self::DEFAULT_SIZE.x + 16.0 + galley.size().x;
             let total_w = ui.available_width().max(min_w);
             let total_h = Self::DEFAULT_SIZE.y.max(galley.size().y).max(34.0);
-            let (rect, mut response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
-            if is_enabled {
-                response = response.on_hover_cursor(CursorIcon::PointingHand);
-            }
+            let (rect, response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
+            let response = apply_interactive_cursor(response, is_enabled);
 
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
@@ -168,6 +166,10 @@ impl Widget for TwoUiSwitch<'_> {
                     is_enabled,
                     press_t,
                 );
+                if is_enabled && response.has_focus() {
+                    let sw_r = CornerRadius::same((switch_rect.height() * 0.5).round() as u8);
+                    paint_focus_ring(ui, switch_rect, sw_r, p);
+                }
             }
 
             let checked_val = *self.checked;
@@ -176,10 +178,8 @@ impl Widget for TwoUiSwitch<'_> {
             });
             response
         } else {
-            let (rect, mut response) = ui.allocate_exact_size(Self::DEFAULT_SIZE, sense);
-            if is_enabled {
-                response = response.on_hover_cursor(CursorIcon::PointingHand);
-            }
+            let (rect, response) = ui.allocate_exact_size(Self::DEFAULT_SIZE, sense);
+            let response = apply_interactive_cursor(response, is_enabled);
             if is_enabled && response.clicked() {
                 *self.checked = !*self.checked;
                 response.mark_changed();
@@ -198,6 +198,10 @@ impl Widget for TwoUiSwitch<'_> {
                     is_enabled,
                     press_t,
                 );
+                if is_enabled && response.has_focus() {
+                    let sw_r = CornerRadius::same((rect.height() * 0.5).round() as u8);
+                    paint_focus_ring(ui, rect, sw_r, p);
+                }
             }
             let checked_val = *self.checked;
             response.widget_info(|| {

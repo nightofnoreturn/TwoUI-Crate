@@ -1,11 +1,12 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, Key, Rect, Response, Role, Sense, Stroke,
-    StrokeKind, Ui, UiBuilder, Vec2, Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, Key, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
+    UiBuilder, Vec2, Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_spring, animate_toggle, ease_release, font_id, interaction_factors, interactive_fill,
-    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens, SpringConfig, TwoUiFontWeight,
+    animate_spring, animate_toggle, apply_interactive_cursor, ease_release, font_id,
+    interaction_factors, interactive_fill, paint_focus_ring, paint_touch_ripple, recoil_rect,
+    theme_from_ui, tokens::dimens, SpringConfig, TwoUiFontWeight,
 };
 
 /// Clamps `raw` to `0.0..=max_stars` and snaps to the nearest multiple of `step`.
@@ -104,10 +105,8 @@ impl Widget for TwoUiRatingBar<'_> {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
-        if interactive {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(total_w, total_h), sense);
+        let mut response = apply_interactive_cursor(response, interactive);
 
         let mut preview_rating = *self.rating;
         let mut hovered_star: Option<usize> = None;
@@ -204,6 +203,9 @@ impl Widget for TwoUiRatingBar<'_> {
                     }
                 }
             }
+            if interactive && response.has_focus() {
+                paint_focus_ring(ui, rect, CornerRadius::same(8), p);
+            }
         }
 
         let current = *self.rating;
@@ -283,10 +285,8 @@ impl Widget for TwoUiToggleButton<'_> {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let mut response = apply_interactive_cursor(response, is_enabled);
 
         if is_enabled && response.clicked() {
             *self.checked = !*self.checked;
@@ -321,6 +321,9 @@ impl Widget for TwoUiToggleButton<'_> {
                 .rect(rect, radius, fill, border, StrokeKind::Inside);
             if is_enabled {
                 paint_touch_ripple(ui, rect, radius, p, &response);
+                if response.has_focus() {
+                    paint_focus_ring(ui, rect, radius, p);
+                }
             }
 
             let fg = p

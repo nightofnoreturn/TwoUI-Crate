@@ -53,10 +53,27 @@ impl ShowcaseApp {
 
         let list_w = (ui.available_width() - 48.0).max(180.0);
         let mut list_right = view_rect.right() - 56.0;
+        let mut clear_icon_search = false;
         ui.vertical(|ui| {
             ui.set_width(list_w);
             CardSection::new().show(ui, |ui| {
                 let theme = theme_from_ui(ui);
+                if pairs.is_empty() {
+                    ui.add_space(16.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            RichText::new("No matching icons")
+                                .size(14.0)
+                                .color(theme.palette.text_muted),
+                        );
+                        ui.add_space(8.0);
+                        if ui.add(TwoUiButton::outline("Clear search")).clicked() {
+                            clear_icon_search = true;
+                        }
+                    });
+                    ui.add_space(16.0);
+                    return;
+                }
                 let target_row_idx = jump_letter.and_then(|ch| {
                     if pairs.is_empty() {
                         None
@@ -113,6 +130,9 @@ impl ShowcaseApp {
             list_right = ui.min_rect().right();
         });
         ui.ctx().data_mut(|d| d.insert_temp(sticky_id, jump_letter));
+        if clear_icon_search {
+            self.icon_search.clear();
+        }
 
         let rail_top = view_rect.top() + 68.0;
         let rail_bot = (view_rect.bottom() - 88.0).max(rail_top + 160.0);
@@ -160,11 +180,12 @@ impl ShowcaseApp {
             if refreshing {
                 ui.add_space(12.0);
                 ui.add(TwoUiSpinner::indeterminate(SpinnerSize::Small));
-                ui.label("Refreshing stargazers...");
+                ui.label("Refreshing sample contacts...");
             }
         });
-        ui.add_space(12.0);
+        ui.add_space(10.0);
 
+        SectionHeader::new("Sample Contacts").show(ui);
         CardSection::new().show(ui, |ui| {
             let p = theme_from_ui(ui).palette;
             let row_w = ui.available_width().max(160.0);
@@ -173,17 +194,23 @@ impl ShowcaseApp {
                     paint_divider(ui, DividerInset::WithLeading);
                 }
                 let (row_r, resp) = ui.allocate_exact_size(vec2(row_w, 60.0), Sense::click());
+                let resp = apply_interactive_cursor(resp, true);
                 if ui.is_rect_visible(row_r) {
                     let (press_t, hover_t) = interaction_factors(ui, &resp);
                     let paint_r = recoil_rect(row_r, press_t, 1.0);
+                    let row_ov_r = CornerRadius::same(20);
+                    let row_ov_rect = paint_r.shrink2(vec2(6.0, 2.0));
                     paint_state_overlay(
                         ui,
-                        paint_r.shrink2(vec2(6.0, 2.0)),
-                        CornerRadius::same(20),
+                        row_ov_rect,
+                        row_ov_r,
                         &p,
                         hover_t,
                         press_t,
                     );
+                    if resp.has_focus() {
+                        paint_focus_ring(ui, row_ov_rect, row_ov_r, &p);
+                    }
 
                     let av_center = pos2(paint_r.left() + 38.0, paint_r.center().y);
                     ui.painter().circle_filled(av_center, 18.0, c.color);
@@ -199,7 +226,7 @@ impl ShowcaseApp {
                         Align2::CENTER_CENTER,
                         initial,
                         FontId::new(15.0, FontFamily::Proportional),
-                        Color32::WHITE,
+                        contrast_foreground(c.color),
                     );
 
                     let name_g = ui.painter().layout_no_wrap(
@@ -290,6 +317,12 @@ impl ShowcaseApp {
             if let Some((local_i, pos)) = resp.secondary_clicked {
                 self.app_ctx_target = filtered_indices.get(local_i).copied();
                 self.app_ctx_menu.open_at(pos);
+            }
+            if filtered_indices.is_empty() && !self.app_search.trim().is_empty() {
+                ui.add_space(8.0);
+                if ui.add(TwoUiButton::outline("Clear filter")).clicked() {
+                    self.app_search.clear();
+                }
             }
         });
 

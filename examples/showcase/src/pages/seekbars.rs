@@ -34,7 +34,7 @@ impl ShowcaseApp {
                         .seamless(false),
                 );
 
-                ui.label(RichText::new(format!("Seamless  {:.1}", self.seek_level_seamless)).size(13.0).color(muted));
+                ui.label(RichText::new(format!("Continuous  {:.1}", self.seek_level_seamless)).size(13.0).color(muted));
                 ui.add(
                     TwoUiSeekBar::new(&mut self.seek_level_seamless, 0.0..=7.0)
                         .mode(SeekBarMode::Level { steps: 7 })

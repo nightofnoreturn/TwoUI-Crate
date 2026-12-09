@@ -84,8 +84,21 @@ impl Widget for TwoUiQrCode<'_> {
             EcLevel::M
         };
         let Ok(code) = QrCode::with_error_correction_level(self.content.as_bytes(), ec) else {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(18), self.bg_color);
+            let err_r = CornerRadius::same(18);
+            ui.painter().rect_filled(rect, err_r, p.surface_container);
+            ui.painter().rect_stroke(
+                rect,
+                err_r,
+                Stroke::new(1.2, p.functional_red),
+                StrokeKind::Inside,
+            );
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "QR data too long",
+                egui_twoui_tokens::font_id(ui, 13.0, egui_twoui_tokens::TwoUiFontWeight::Medium),
+                p.functional_red,
+            );
             return response;
         };
 

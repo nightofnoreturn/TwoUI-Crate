@@ -1,13 +1,14 @@
 //! Full expanded floating drawer card for [`super::TwoUiDrawer`].
 
 use egui::{
-    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Color32, CornerRadius, CursorIcon,
-    FontFamily, FontId, Frame, Layout, Panel, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    pos2, scroll_area::ScrollBarVisibility, vec2, Align, Color32, CornerRadius, FontFamily, FontId,
+    Frame, Layout, Panel, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    concentric_radius, dimens, elevation_shadow, font_id, interaction_factors,
-    paint_touch_ripple, ElevationTier, TwoUiFontWeight, TwoUiTheme,
+    apply_interactive_cursor, concentric_radius, dimens, elevation_shadow, font_id,
+    interaction_factors, paint_focus_ring, paint_touch_ripple, ElevationTier, TwoUiFontWeight,
+    TwoUiTheme,
 };
 use egui_twoui_widgets::button::TwoUiIconButton;
 
@@ -177,7 +178,7 @@ pub(crate) fn paint_full_drawer_panel(
                                     let w = ui.available_width().max(1.0);
                                     let (rect, resp) =
                                         ui.allocate_exact_size(vec2(w, 46.0), Sense::click());
-                                    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+                                    let resp = apply_interactive_cursor(resp, true);
 
                                     if interpolated_alpha > 0.25
                                         && resp.clicked()
@@ -207,6 +208,9 @@ pub(crate) fn paint_full_drawer_panel(
                                             );
                                         }
                                         paint_touch_ripple(ui, rect, item_radius, p, &resp);
+                                        if resp.has_focus() {
+                                            paint_focus_ring(ui, rect, item_radius, p);
+                                        }
 
                                         let icon_col = (if is_sel {
                                             p.primary_high

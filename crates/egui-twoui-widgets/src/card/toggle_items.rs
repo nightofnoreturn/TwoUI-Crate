@@ -1,11 +1,11 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, Ui, Vec2,
-    Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget,
+    WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect, theme_from_ui,
-    tokens::dimens,
+    apply_interactive_cursor, interaction_factors, paint_focus_ring, paint_state_overlay,
+    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens,
 };
 
 use super::{layout_row_galleys, paint_divider, DividerInset};
@@ -178,16 +178,18 @@ impl<'a> SwitchItem<'a> {
         } else {
             Sense::hover()
         };
-        let mut body_resp = ui.interact(body_hit_rect, row_resp.id.with("body"), sense);
-        let mut switch_resp = if self.separate_switch {
-            ui.interact(switch_hit_rect, row_resp.id.with("sw_hit"), sense)
+        let body_resp = apply_interactive_cursor(
+            ui.interact(body_hit_rect, row_resp.id.with("body"), sense),
+            is_enabled,
+        );
+        let switch_resp = if self.separate_switch {
+            apply_interactive_cursor(
+                ui.interact(switch_hit_rect, row_resp.id.with("sw_hit"), sense),
+                is_enabled,
+            )
         } else {
             body_resp.clone()
         };
-        if is_enabled {
-            body_resp = body_resp.on_hover_cursor(CursorIcon::PointingHand);
-            switch_resp = switch_resp.on_hover_cursor(CursorIcon::PointingHand);
-        }
 
         let mut toggled = false;
         let mut body_clicked = false;
@@ -234,6 +236,9 @@ impl<'a> SwitchItem<'a> {
                 CornerRadius::same(20)
             };
             paint_state_overlay(ui, overlay_rect, overlay_radius, p, hover_t, press_t);
+            if is_enabled && (body_resp.has_focus() || switch_resp.has_focus()) {
+                paint_focus_ring(ui, overlay_rect, overlay_radius, p);
+            }
 
             let mut cursor_x = paint_rect.left() + left_pad;
             if let Some(icon) = self.leading_icon {
@@ -402,10 +407,8 @@ impl Widget for RadioItem {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let response = apply_interactive_cursor(response, is_enabled);
 
         if ui.is_rect_visible(rect) {
             let (press_t, hover_t) = if is_enabled {
@@ -414,14 +417,19 @@ impl Widget for RadioItem {
                 (0.0, 0.0)
             };
             let paint_rect = recoil_rect(rect, press_t, 1.0);
+            let overlay_r = CornerRadius::same(20);
+            let overlay_rect = paint_rect.shrink2(vec2(6.0, 2.0));
             paint_state_overlay(
                 ui,
-                paint_rect.shrink2(vec2(6.0, 2.0)),
-                CornerRadius::same(20),
+                overlay_rect,
+                overlay_r,
                 p,
                 hover_t,
                 press_t,
             );
+            if is_enabled && response.has_focus() {
+                paint_focus_ring(ui, overlay_rect, overlay_r, p);
+            }
 
             let radio_center = pos2(paint_rect.left() + left_pad + 10.0, paint_rect.center().y);
             TwoUiRadioButton::paint_only(
@@ -551,9 +559,7 @@ impl Widget for CheckBoxItem<'_> {
             Sense::hover()
         };
         let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        response = apply_interactive_cursor(response, is_enabled);
 
         if is_enabled && response.clicked() {
             *self.checked = !*self.checked;
@@ -572,6 +578,9 @@ impl Widget for CheckBoxItem<'_> {
             paint_state_overlay(ui, overlay_rect, overlay_r, p, hover_t, 0.0);
             if is_enabled {
                 paint_touch_ripple(ui, overlay_rect, overlay_r, p, &response);
+                if response.has_focus() {
+                    paint_focus_ring(ui, overlay_rect, overlay_r, p);
+                }
             }
 
             let chk_center = pos2(paint_rect.left() + left_pad + 11.0, paint_rect.center().y);

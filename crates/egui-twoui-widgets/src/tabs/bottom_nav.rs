@@ -1,12 +1,12 @@
 use egui::{
-    pos2, vec2, CornerRadius, CursorIcon, Frame, Id, Margin, Popup, Rect, Response, Sense, Stroke,
-    Ui,
+    pos2, vec2, CornerRadius, CursorIcon, Frame, Id, Key, Margin, Popup, Rect, Response, Sense,
+    Stroke, Ui,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
     animate_toggle, concentric_radius, ease_fast_out_slow_in, font_id, interaction_factors,
-    paint_floating_capsule, paint_state_overlay, paint_touch_ripple, recoil_rect,
-    show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
+    paint_floating_capsule, paint_focus_ring, paint_state_overlay, paint_touch_ripple,
+    recoil_rect, show_frosted_frame, theme_from_ui, tokens::dimens, ElevationTier, TwoUiFontWeight,
     TwoUiPalette,
 };
 
@@ -204,6 +204,17 @@ impl<'a> BottomNavBar<'a> {
                 *self.selected = i;
                 response.mark_changed();
             }
+            if r.has_focus() {
+                let count = self.items.len();
+                if ui.input(|inp| inp.key_pressed(Key::ArrowRight)) && *self.selected + 1 < count
+                {
+                    *self.selected += 1;
+                    response.mark_changed();
+                } else if ui.input(|inp| inp.key_pressed(Key::ArrowLeft)) && *self.selected > 0 {
+                    *self.selected -= 1;
+                    response.mark_changed();
+                }
+            }
 
             if ui.is_rect_visible(slot_r) {
                 let is_sel = *self.selected == i;
@@ -224,6 +235,9 @@ impl<'a> BottomNavBar<'a> {
                     );
                 }
                 paint_touch_ripple(ui, slot_r, inner_r, p, &r);
+                if r.has_focus() {
+                    paint_focus_ring(ui, slot_r, inner_r, p);
+                }
 
                 let fg = idle_fg
                     .lerp_to_gamma(p.text_primary, ht * 0.45 * (1.0 - sel_t))

@@ -80,7 +80,7 @@ impl eframe::App for MyApp {
 
                     SectionHeader::new("Audio").show(ui);
                     CardSection::new().show(ui, |ui| {
-                        ui.add(TwoUiSeekBar::new("Media volume", &mut self.volume, 0.0..=100.0));
+                        ui.add(TwoUiSeekBarPro::new("Media volume", &mut self.volume, 0.0..=100.0));
                     });
                 },
             );

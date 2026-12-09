@@ -1,11 +1,12 @@
 use egui::{
-    pos2, vec2, Color32, CornerRadius, CursorIcon, Rect, Response, Role, Sense, Stroke, StrokeKind,
-    Ui, Vec2, Widget, WidgetInfo,
+    pos2, vec2, Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
+    Widget, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_toggle, ease_release, font_id, interaction_factors, interactive_fill,
-    paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens, TwoUiFontWeight,
+    animate_toggle, apply_interactive_cursor, ease_release, font_id, interaction_factors,
+    interactive_fill, paint_focus_ring, paint_touch_ripple, recoil_rect, theme_from_ui,
+    tokens::dimens, TwoUiFontWeight,
 };
 
 /// Capsule filter/choice chip (`34dp` height).
@@ -70,10 +71,8 @@ impl Widget for TwoUiChip {
         } else {
             Sense::hover()
         };
-        let (rect, mut response) = ui.allocate_exact_size(vec2(width, height), sense);
-        if is_enabled {
-            response = response.on_hover_cursor(CursorIcon::PointingHand);
-        }
+        let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
+        let response = apply_interactive_cursor(response, is_enabled);
 
         if ui.is_rect_visible(rect) {
             let (pt, ht) = if is_enabled {
@@ -105,6 +104,9 @@ impl Widget for TwoUiChip {
                 .rect(rect, chip_r, fill, border, StrokeKind::Inside);
             if is_enabled {
                 paint_touch_ripple(ui, rect, chip_r, p, &response);
+                if response.has_focus() {
+                    paint_focus_ring(ui, rect, chip_r, p);
+                }
             }
 
             let fg = p

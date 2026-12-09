@@ -303,7 +303,6 @@ impl ShowcaseApp {
 
             ExpandableCard::new("pref_exp_advanced", "Advanced", &mut self.exp_card_open)
                 .icon(TwoUiIcon::Info)
-                .badge("New")
                 .top_divider(true)
                 .show(ui, |ui| {
                     ui.add(
@@ -337,7 +336,7 @@ impl ShowcaseApp {
             });
 
         ui.add_space(10.0);
-        if BottomTipView::new("Explore more controls in Widgets.")
+        if BottomTipView::new("View more controls in Widgets.")
             .link("Open Widgets")
             .show(ui)
         {

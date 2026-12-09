@@ -151,7 +151,7 @@ impl ShowcaseApp {
         let main_items = [
             BottomNavItem::new("Alerts").icon(TwoUiIcon::Bell).badge("2"),
             BottomNavItem::new("Sync").icon(TwoUiIcon::Refresh),
-            BottomNavItem::new("Featured").icon(TwoUiIcon::Star),
+            BottomNavItem::new("Featured").icon(TwoUiIcon::Bookmark),
         ];
         if MainTabBar::new("nav_maintabs", &main_items, &mut self.main_tab_idx)
             .show(ui)
@@ -171,7 +171,7 @@ impl ShowcaseApp {
             BottomNavItem::new("Archive").icon(TwoUiIcon::Delete),
         ];
         let nav_overflow = [
-            BottomNavOverflowItem::new("Saved drafts").badge("N"),
+            BottomNavOverflowItem::new("Saved drafts"),
             BottomNavOverflowItem::new("Preferences").divider_before(true),
         ];
         let (fl_resp, fl_ov) =

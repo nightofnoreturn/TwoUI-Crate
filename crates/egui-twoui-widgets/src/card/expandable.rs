@@ -1,11 +1,12 @@
 use egui::{
-    pos2, vec2, Align, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Rect, Response, Role,
-    Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+    pos2, vec2, Align, CornerRadius, Frame, Id, Layout, Margin, Rect, Response, Role, Sense, Ui,
+    UiBuilder, Vec2, WidgetInfo,
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    animate_spring, interaction_factors, paint_state_overlay, paint_touch_ripple, recoil_rect,
-    theme_from_ui, tokens::dimens, SpringConfig,
+    animate_spring, apply_interactive_cursor, interaction_factors, paint_focus_ring,
+    paint_state_overlay, paint_touch_ripple, recoil_rect, theme_from_ui, tokens::dimens,
+    SpringConfig,
 };
 
 use crate::controls::paint_badge;
@@ -109,10 +110,8 @@ impl<'a> ExpandableCard<'a> {
             } else {
                 Sense::hover()
             };
-            let (rect, mut header_resp) = ui.allocate_exact_size(vec2(width, header_h), sense);
-            if is_enabled {
-                header_resp = header_resp.on_hover_cursor(CursorIcon::PointingHand);
-            }
+            let (rect, header_resp) = ui.allocate_exact_size(vec2(width, header_h), sense);
+            let mut header_resp = apply_interactive_cursor(header_resp, is_enabled);
 
             if is_enabled && header_resp.clicked() {
                 *self.expanded = !*self.expanded;
@@ -130,6 +129,9 @@ impl<'a> ExpandableCard<'a> {
                 paint_state_overlay(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, ht, 0.0);
                 if is_enabled {
                     paint_touch_ripple(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p, &header_resp);
+                    if header_resp.has_focus() {
+                        paint_focus_ring(ui, paint_r.shrink2(vec2(6.0, 2.0)), ov_r, p);
+                    }
                 }
 
                 let mut cx = paint_r.left() + left_pad;
