@@ -1,5 +1,7 @@
 //! Design tokens, light/dark palettes, theme management, and touch recoil helpers for `egui`.
 
+#[cfg(feature = "ambient")]
+pub mod ambient;
 pub mod backdrop_blur;
 pub mod feedback;
 pub mod motion;
@@ -9,6 +11,12 @@ pub mod theme;
 pub mod tokens;
 pub mod typography;
 
+#[cfg(feature = "ambient")]
+pub use ambient::{
+    ambient_wash_color, enable_ambient_shaders, is_ambient_shader_enabled, paint_card_aura,
+    paint_reactive_halo, set_ambient_shaders_enabled, AmbientBackdrop, AmbientOrb, AmbientPalette,
+    CardAura, ReactiveHalo,
+};
 pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
 };
@@ -26,7 +34,7 @@ pub use motion::{
     ease_sine_in_out_70, ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33,
     ease_sine_out_70, ease_sine_out_80, PresenceState, Spring1D, Spring2D, SpringConfig,
 };
-pub use palette::{TwoUiMode, TwoUiPalette};
+pub use palette::{harmonize_primary_color, hsb_to_rgb, rgb_to_hsb, TwoUiMode, TwoUiPalette};
 pub use system_mode::detect_system_mode;
 pub use theme::{
     apply_theme, install_themes, install_themes_with_preference, set_effects,
@@ -246,5 +254,69 @@ mod tests {
             ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("twoui_icon_state_pop"))),
             Some(true)
         );
+    }
+
+    #[test]
+    fn harmonize_primary_color_respects_four_band_hsb_rules() {
+        for valid in [
+            Color32::from_rgb(0x38, 0x7A, 0xFF),
+            Color32::from_rgb(0x11, 0xA8, 0x5F),
+            Color32::from_rgb(0x7C, 0x5C, 0xFF),
+            Color32::from_rgb(0xE6, 0x5B, 0x17),
+        ] {
+            assert_eq!(harmonize_primary_color(valid), valid);
+        }
+
+        // Raw yellow shifts cleanly outside forbidden hue band (41..=65).
+        let (yh, ys, yb) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0xFF, 0xEA, 0x00)));
+        assert!(!(41.0..=65.0).contains(&yh), "hue stayed in yellow gap: {yh}");
+        assert!(ys >= 0.50 && yb >= 0.50);
+
+        // Neon green caps brightness; raw blue caps saturation; pale lifts S; dark lifts B.
+        let (_, _, gb) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0, 255, 0)));
+        assert!(gb <= 0.86, "green brightness too high: {gb}");
+
+        let (_, bs, _) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(0, 0, 255)));
+        assert!(bs <= 0.87, "blue saturation too high: {bs}");
+
+        let (_, ps, _) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(220, 230, 255)));
+        assert!(ps >= 0.49, "pastel saturation too low: {ps}");
+
+        let (_, _, db) = rgb_to_hsb(harmonize_primary_color(Color32::from_rgb(20, 40, 80)));
+        assert!(db >= 0.50, "dark brightness too low: {db}");
+    }
+
+    #[cfg(feature = "ambient")]
+    #[test]
+    fn ambient_palette_from_image_extracts_and_harmonizes() {
+        let empty = egui::ColorImage::from_rgba_unmultiplied([0, 0], &[]);
+        let def_pal = AmbientPalette::from_image(&empty);
+        assert_eq!(def_pal, AmbientPalette::default());
+
+        let mut split_rgba = Vec::with_capacity(16 * 16 * 4);
+        for y in 0..16 {
+            for x in 0..16 {
+                let c = if (x + y * 0) < 10 {
+                    [225, 65, 85, 255]
+                } else {
+                    [45, 130, 240, 255]
+                };
+                split_rgba.extend_from_slice(&c);
+            }
+        }
+        let split_img = egui::ColorImage::from_rgba_unmultiplied([16, 16], &split_rgba);
+        let pal = AmbientPalette::from_image(&split_img);
+        assert_ne!(pal.primary, pal.secondary);
+        assert_eq!(pal.primary, harmonize_primary_color(pal.primary));
+        assert_eq!(pal.secondary, harmonize_primary_color(pal.secondary));
+    }
+
+    #[cfg(feature = "ambient")]
+    #[test]
+    fn ambient_backdrop_presets_are_static_by_default() {
+        let pal = AmbientPalette::default();
+        assert_eq!(AmbientBackdrop::orbs(pal).drift_speed(), 0.0);
+        assert_eq!(AmbientBackdrop::top_wash(pal).drift_speed(), 0.0);
+        assert_eq!(AmbientBackdrop::artwork(pal).drift_speed(), 0.0);
     }
 }

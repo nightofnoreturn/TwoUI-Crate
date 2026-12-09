@@ -10,9 +10,10 @@ keywords = ["egui", "gui", "theme", "tokens", "typography"]
 categories = ["gui"]
 
 [features]
-default = ["font", "blur"]
+default = ["font", "blur", "ambient"]
 font = []
 blur = ["dep:egui_glow", "dep:glow"]
+ambient = []
 
 [dependencies]
 egui.workspace = true

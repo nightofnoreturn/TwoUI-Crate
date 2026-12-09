@@ -12,6 +12,7 @@ pub(crate) enum Page {
     Navigation,
     RecyclerViews,
     Widgets,
+    Ambient,
     Preferences,
     AppInfo,
 }
@@ -26,7 +27,8 @@ impl Page {
             4 => Self::Navigation,
             5 => Self::RecyclerViews,
             6 => Self::Widgets,
-            7 => Self::Preferences,
+            7 => Self::Ambient,
+            8 => Self::Preferences,
             _ => Self::AppInfo,
         }
     }
@@ -40,8 +42,9 @@ impl Page {
             Self::Navigation => 4,
             Self::RecyclerViews => 5,
             Self::Widgets => 6,
-            Self::Preferences => 7,
-            Self::AppInfo => 8,
+            Self::Ambient => 7,
+            Self::Preferences => 8,
+            Self::AppInfo => 9,
         }
     }
 
@@ -54,6 +57,7 @@ impl Page {
             Self::Navigation => "Navigation",
             Self::RecyclerViews => "RecyclerViews",
             Self::Widgets => "Misc. Widgets",
+            Self::Ambient => "Ambient",
             Self::Preferences => "Preferences",
             Self::AppInfo => "About TwoUI-Crate",
         }

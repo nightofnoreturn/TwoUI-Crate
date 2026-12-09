@@ -1,5 +1,6 @@
 //! Individual showcase demonstration pages.
 
+mod ambient;
 mod app_info;
 mod navigation;
 mod pickers;

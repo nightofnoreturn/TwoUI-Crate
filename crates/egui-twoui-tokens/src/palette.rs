@@ -189,8 +189,14 @@ impl TwoUiPalette {
         }
     }
 
-    /// Overrides the primary accent across the palette with accessible high-contrast derivation.
-    pub fn with_accent(mut self, accent: Color32) -> Self {
+    /// Overrides the primary accent across the palette after harmonizing into the perceptual
+    /// 4-band HSB gamut for accessible, subdued contrast.
+    pub fn with_accent(self, accent: Color32) -> Self {
+        self.with_raw_accent(harmonize_primary_color(accent))
+    }
+
+    /// Overrides the primary accent without perceptual gamut clamping.
+    pub fn with_raw_accent(mut self, accent: Color32) -> Self {
         self.primary = accent;
         let lum = (0.299 * f32::from(accent.r())
             + 0.587 * f32::from(accent.g())
@@ -205,4 +211,99 @@ impl TwoUiPalette {
         self.on_primary = if lum > 0.72 { gray::GRAY_100 } else { gray::GRAY_01 };
         self
     }
+}
+
+/// Converts an `sRGBA` color to `(hue_deg, saturation, brightness)` in `[0..360, 0..=1, 0..=1]`.
+pub fn rgb_to_hsb(color: Color32) -> (f32, f32, f32) {
+    let r = f32::from(color.r()) / 255.0;
+    let g = f32::from(color.g()) / 255.0;
+    let b = f32::from(color.b()) / 255.0;
+
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let delta = max - min;
+
+    let sat = if max > 1e-6 { delta / max } else { 0.0 };
+    let mut hue = if delta <= 1e-6 {
+        0.0
+    } else if (max - r).abs() <= 1e-6 {
+        60.0 * (((g - b) / delta) % 6.0)
+    } else if (max - g).abs() <= 1e-6 {
+        60.0 * ((b - r) / delta + 2.0)
+    } else {
+        60.0 * ((r - g) / delta + 4.0)
+    };
+    if hue < 0.0 {
+        hue += 360.0;
+    }
+    (hue, sat, max)
+}
+
+/// Converts `(hue_deg, saturation, brightness, alpha)` into an `sRGBA` [`Color32`].
+pub fn hsb_to_rgb(hue_deg: f32, sat: f32, bri: f32, alpha: u8) -> Color32 {
+    let h = ((hue_deg % 360.0) + 360.0) % 360.0;
+    let s = sat.clamp(0.0, 1.0);
+    let v = bri.clamp(0.0, 1.0);
+    let c = v * s;
+    let x = c * (1.0 - (((h / 60.0) % 2.0) - 1.0).abs());
+    let m = v - c;
+
+    let (rp, gp, bp) = if h < 60.0 {
+        (c, x, 0.0)
+    } else if h < 120.0 {
+        (x, c, 0.0)
+    } else if h < 180.0 {
+        (0.0, c, x)
+    } else if h < 240.0 {
+        (0.0, x, c)
+    } else if h < 300.0 {
+        (x, 0.0, c)
+    } else {
+        (c, 0.0, x)
+    };
+
+    let to_u8 = |ch: f32| ((ch + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_unmultiplied(to_u8(rp), to_u8(gp), to_u8(bp), alpha)
+}
+
+/// Maps any chromatic input color into the calibrated 4-band perceptual HSB key-color gamut.
+///
+/// Avoids harsh yellow hues (`41°..=65°`), washes out chalky pastels (`S < 0.50`) and muddy darks
+/// (`B < 0.45`), softens green/teal brightness (`B <= 0.85`), and softens indigo/violet saturation
+/// (`S <= 0.86`). Colors already inside the calibrated gamut are returned unchanged.
+pub fn harmonize_primary_color(color: Color32) -> Color32 {
+    let (h, s, b) = rgb_to_hsb(color);
+    if s < 0.05 {
+        return color;
+    }
+
+    let nh = if (41.0..=65.0).contains(&h) {
+        if h < 53.0 {
+            36.0
+        } else {
+            72.0
+        }
+    } else {
+        h
+    };
+
+    let (s_range, b_range) = if (66.0..=175.0).contains(&nh) {
+        ((0.55, 1.00), (0.55, 0.85))
+    } else if (175.0..230.0).contains(&nh) {
+        ((0.55, 1.00), (0.65, 1.00))
+    } else if (230.0..290.0).contains(&nh) {
+        ((0.50, 0.86), (0.75, 1.00))
+    } else if (290.0..325.0).contains(&nh) {
+        ((0.55, 0.82), (0.65, 0.95))
+    } else {
+        ((0.58, 1.00), (0.65, 1.00))
+    };
+
+    let ns = s.clamp(s_range.0, s_range.1);
+    let nb = b.clamp(b_range.0, b_range.1);
+
+    if (nh - h).abs() < 1e-4 && (ns - s).abs() < 1e-4 && (nb - b).abs() < 1e-4 {
+        return color;
+    }
+    hsb_to_rgb(nh, ns, nb, color.a())
 }

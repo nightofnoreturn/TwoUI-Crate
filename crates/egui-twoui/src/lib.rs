@@ -9,6 +9,8 @@
 #[cfg(feature = "widgets")]
 pub mod ext;
 
+#[cfg(feature = "ambient")]
+pub use egui_twoui_tokens::ambient;
 pub use egui_twoui_tokens::{
     backdrop_blur, feedback, motion, palette, system_mode, tokens, typography,
 };
@@ -42,19 +44,32 @@ pub use egui_twoui_tokens::{
     ease_elastic_50, ease_fast_out_slow_in, ease_release, ease_sine_in_out_70,
     ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33, ease_sine_out_70,
     ease_sine_out_80, elevation_shadow, enable_backdrop_blur, font_id, font_id_for,
-    has_twoui_fonts, install_custom_font, install_custom_variable_font, install_themes,
-    install_themes_with_preference, is_backdrop_blur_enabled, paint_floating_capsule,
-    paint_frosted_surface, paint_frosted_surface_elevated, paint_optional_frosted_surface,
-    paint_touch_ripple, reset_default_fonts, set_backdrop_blur_enabled, set_effects,
+    harmonize_primary_color, has_twoui_fonts, hsb_to_rgb, install_custom_font,
+    install_custom_variable_font, install_themes, install_themes_with_preference,
+    is_backdrop_blur_enabled, paint_floating_capsule, paint_frosted_surface,
+    paint_frosted_surface_elevated, paint_optional_frosted_surface, paint_touch_ripple,
+    reset_default_fonts, rgb_to_hsb, set_backdrop_blur_enabled, set_effects,
     set_show_button_shapes, show_frosted_frame, show_optional_frosted_frame, theme_from_ctx,
     theme_from_ui, ElevationTier, PresenceState, Spring1D, Spring2D, SpringConfig, TwoUiEffects,
     TwoUiFontWeight, TwoUiMode, TwoUiPalette, TwoUiTheme, TwoUiTypography,
+};
+#[cfg(feature = "ambient")]
+pub use egui_twoui_tokens::{
+    ambient_wash_color, enable_ambient_shaders, is_ambient_shader_enabled, paint_card_aura,
+    paint_reactive_halo, set_ambient_shaders_enabled, AmbientBackdrop, AmbientOrb, AmbientPalette,
+    CardAura, ReactiveHalo,
 };
 #[cfg(feature = "font")]
 pub use egui_twoui_tokens::install_typography;
 
 /// Convenient re-exports for applications using `egui-twoui`.
 pub mod prelude {
+    #[cfg(feature = "ambient")]
+    pub use crate::ambient::{
+        ambient_wash_color, enable_ambient_shaders, is_ambient_shader_enabled, paint_card_aura,
+        paint_reactive_halo, set_ambient_shaders_enabled, AmbientBackdrop, AmbientOrb,
+        AmbientPalette, CardAura, ReactiveHalo,
+    };
     pub use crate::backdrop_blur::{
         enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
     };
@@ -72,9 +87,9 @@ pub mod prelude {
         SpringConfig,
     };
     pub use crate::theme::{
-        apply_theme, detect_system_mode, install_themes, install_themes_with_preference,
-        set_effects, set_show_button_shapes, theme_from_ctx, theme_from_ui, TwoUiEffects,
-        TwoUiMode, TwoUiPalette, TwoUiTheme,
+        apply_theme, detect_system_mode, harmonize_primary_color, hsb_to_rgb, install_themes,
+        install_themes_with_preference, rgb_to_hsb, set_effects, set_show_button_shapes,
+        theme_from_ctx, theme_from_ui, TwoUiEffects, TwoUiMode, TwoUiPalette, TwoUiTheme,
     };
     pub use crate::typography::{
         font_id, font_id_for, has_twoui_fonts, install_custom_font, install_custom_variable_font,
