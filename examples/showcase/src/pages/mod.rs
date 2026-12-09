@@ -1,6 +1,6 @@
 //! Individual showcase demonstration pages.
 
-mod ambient;
+pub(crate) mod ambient;
 mod app_info;
 mod navigation;
 mod pickers;

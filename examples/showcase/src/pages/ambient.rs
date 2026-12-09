@@ -274,11 +274,11 @@ impl ShowcaseApp {
         // Handle dropped image files onto the window.
         let dropped = ui.ctx().input(|i| i.raw.dropped_files.clone());
         if let Some(file) = dropped.first() {
-            if let Some(bytes) = &file.bytes {
-                self.ambient.load_image_bytes(ui.ctx(), &file.name, bytes);
-            } else if let Some(path) = &file.path {
+            if let Some(path) = file.path() {
                 self.ambient
                     .load_image_path(ui.ctx(), &path.display().to_string());
+            } else if let Some(bytes) = file.bytes() {
+                self.ambient.load_image_bytes(ui.ctx(), "dropped", &bytes);
             }
         }
 
@@ -335,7 +335,7 @@ impl ShowcaseApp {
                 });
 
                 if let Some(err) = &self.ambient.error_message {
-                    let err_color = theme_from_ui(ui).palette.error;
+                    let err_color = theme_from_ui(ui).palette.functional_red;
                     ui.label(RichText::new(err).size(12.5).color(err_color));
                 }
 
@@ -429,7 +429,7 @@ impl ShowcaseApp {
         let surface_bg = if dark_mode {
             Color32::from_rgb(8, 9, 13)
         } else {
-            theme.palette.card_surface
+            theme.palette.surface
         };
         let stage_w = ui.available_width().max(260.0);
         let stage_h = 310.0;
@@ -543,7 +543,7 @@ impl ShowcaseApp {
         let board_bg = if dark_mode {
             Color32::from_rgb(8, 9, 12)
         } else {
-            theme.palette.card_surface
+            theme.palette.surface
         };
 
         CardSection::new()
