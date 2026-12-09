@@ -1,8 +1,8 @@
 //! Icons, Contacts, and AppPicker RecyclerViews showcase page.
 
 use egui::{
-    pos2, vec2, Align, Align2, Area, Color32, CornerRadius, FontFamily, FontId, Id, Layout,
-    Order, RichText, Sense, Ui,
+    pos2, vec2, Align, Align2, Area, CornerRadius, FontFamily, FontId, Id, Layout, Order,
+    RichText, Sense, Ui,
 };
 use egui_twoui::{
     feedback::{interaction_factors, paint_state_overlay, recoil_rect},

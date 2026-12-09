@@ -58,6 +58,7 @@ pub(crate) struct AmbientSandboxState {
     pending_load: Option<PendingImageLoad>,
     pub(crate) builtins: Vec<Option<CachedWallpaper>>,
     pub(crate) path_input: String,
+    pub(crate) path_field_focused: bool,
     pub(crate) error_message: Option<String>,
 
     // Editable backdrop state derived from active palette & preset
@@ -87,6 +88,7 @@ impl Default for AmbientSandboxState {
             pending_load: None,
             builtins: Vec::new(),
             path_input: String::new(),
+            path_field_focused: false,
             error_message: None,
             custom_orbs: default_backdrop.orbs,
             selected_orb_idx: 0,
@@ -385,24 +387,31 @@ impl ShowcaseApp {
 
                 // Path input + drop indicator.
                 let is_hovering_file = ui.ctx().input(|i| !i.raw.hovered_files.is_empty());
+                let mut submit_path = false;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let field_w = (ui.available_width() - 96.0).max(160.0);
-                    ui.allocate_ui(vec2(field_w, 44.0), |ui| {
-                        TwoUiTextField::new("amb_wp_path", &mut self.ambient.path_input)
-                            .placeholder(if is_hovering_file {
-                                "Drop image to extract palette"
-                            } else {
-                                "Image path (PNG, JPG, WebP) or drop file"
-                            })
-                            .clearable(true)
-                            .show(ui);
-                    });
-                    if ui.add(TwoUiButton::contained("Load")).clicked() {
-                        let path = self.ambient.path_input.clone();
-                        self.ambient.load_image_path(ui.ctx(), &path);
+                    let tf_resp = ui
+                        .allocate_ui(vec2(field_w, 44.0), |ui| {
+                            TwoUiTextField::new("amb_wp_path", &mut self.ambient.path_input)
+                                .placeholder(if is_hovering_file {
+                                    "Drop image to extract palette"
+                                } else {
+                                    "Image path (PNG, JPG, WebP) or drop file"
+                                })
+                                .clearable(true)
+                                .show(ui)
+                        })
+                        .inner;
+                    self.ambient.path_field_focused = tf_resp.focused;
+                    if tf_resp.submitted || ui.add(TwoUiButton::contained("Load")).clicked() {
+                        submit_path = true;
                     }
                 });
+                if submit_path {
+                    let path = self.ambient.path_input.clone();
+                    self.ambient.load_image_path(ui.ctx(), &path);
+                }
 
                 if let Some(pending) = &self.ambient.pending_load {
                     ui.horizontal(|ui| {
@@ -719,7 +728,7 @@ impl ShowcaseApp {
     }
 
     fn render_key_halo_stage(&mut self, ui: &mut Ui, dark_mode: bool) {
-        if !ui.ctx().wants_keyboard_input() {
+        if !self.ambient.path_field_focused {
             let events = ui.input(|i| i.events.clone());
             for ev in events {
                 if let Event::Text(text) = ev {
