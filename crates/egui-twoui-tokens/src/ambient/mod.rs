@@ -7,6 +7,7 @@
 pub mod extractor;
 pub mod harmonizer;
 pub mod renderer;
+pub mod timeline;
 
 pub use extractor::AmbientPalette;
 pub use harmonizer::{
@@ -16,4 +17,8 @@ pub use harmonizer::{
 pub use renderer::{
     AmbientBackdrop, AmbientOrb, AmbientPreset, paint_ambient_orbs, paint_card_aura,
     paint_reactive_halo,
+};
+pub use timeline::{
+    AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode,
+    AmbientOrbTrackPoint, AmbientPlayer,
 };

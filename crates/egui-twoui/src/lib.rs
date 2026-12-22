@@ -50,9 +50,11 @@ pub use egui_twoui_tokens::{
     paint_optional_frosted_surface, paint_reactive_halo, paint_touch_ripple, reset_default_fonts,
     rgb_to_hsb, set_backdrop_blur_enabled, set_effects, set_show_button_shapes,
     show_frosted_frame, show_optional_frosted_frame, theme_from_ctx, theme_from_ui,
-    AmbientBackdrop, AmbientOrb, AmbientPalette, AmbientPreset, ElevationTier, HsbColor,
-    PolarityTone, PresenceState, Spring1D, Spring2D, SpringConfig, TwoUiEffects, TwoUiFontWeight,
-    TwoUiMode, TwoUiPalette, TwoUiTheme, TwoUiTypography,
+    AmbientBackdrop, AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe,
+    AmbientLoopMode, AmbientOrb, AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer,
+    AmbientPreset, ElevationTier, HsbColor, PolarityTone, PresenceState, Spring1D, Spring2D,
+    SpringConfig, TwoUiEffects, TwoUiFontWeight, TwoUiMode, TwoUiPalette, TwoUiTheme,
+    TwoUiTypography,
 };
 #[cfg(feature = "font")]
 pub use egui_twoui_tokens::install_typography;
@@ -62,7 +64,8 @@ pub mod prelude {
     pub use crate::ambient::{
         color32_to_hsb, derive_polarity_tone, harmonize_accent, hsb_to_color32, hsb_to_rgb,
         paint_ambient_orbs, paint_card_aura, paint_reactive_halo, rgb_to_hsb, AmbientBackdrop,
-        AmbientOrb, AmbientPalette, AmbientPreset, HsbColor, PolarityTone,
+        AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode, AmbientOrb,
+        AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer, AmbientPreset, HsbColor, PolarityTone,
     };
     pub use crate::backdrop_blur::{
         enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,

@@ -160,6 +160,7 @@ pub(crate) struct ShowcaseApp {
 
     // Ambient sandbox state
     pub(crate) ambient: crate::pages::ambient::AmbientSandboxState,
+    pub(crate) motion_studio: crate::pages::motion_studio::MotionStudioState,
 
     // Global overlays
     pub(crate) toast: TwoUiToastState,
@@ -324,6 +325,7 @@ impl ShowcaseApp {
             update_check_until: None,
 
             ambient: crate::pages::ambient::AmbientSandboxState::default(),
+            motion_studio: crate::pages::motion_studio::MotionStudioState::default(),
 
             toast: TwoUiToastState::default(),
             snackbar: TwoUiSnackBarState::default(),
@@ -372,6 +374,7 @@ impl eframe::App for ShowcaseApp {
             DrawerEntry::item(Page::RecyclerViews.id(), "RecyclerViews", TwoUiIcon::BookmarkList),
             DrawerEntry::item(Page::Widgets.id(), "Misc. Widgets", TwoUiIcon::Palette),
             DrawerEntry::item(Page::Ambient.id(), "Ambient Engine", TwoUiIcon::EdgeLight),
+            DrawerEntry::item(Page::MotionStudio.id(), "Motion Studio", TwoUiIcon::CategoryEffect),
             DrawerEntry::DottedDivider,
             DrawerEntry::item(Page::Preferences.id(), "Preferences", TwoUiIcon::Settings),
             DrawerEntry::item(Page::AppInfo.id(), "About App", TwoUiIcon::Info),
@@ -439,6 +442,7 @@ impl eframe::App for ShowcaseApp {
                             Page::RecyclerViews => self.render_recyclerview_page(ui),
                             Page::Widgets => self.render_widgets_page(ui),
                             Page::Ambient => self.render_ambient_page(ui),
+                            Page::MotionStudio => self.render_motion_studio_page(ui),
                             Page::Preferences => self.render_preferences_page(ui),
                             Page::AppInfo => self.render_app_info_page(ui),
                         },

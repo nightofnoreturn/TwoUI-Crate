@@ -1,6 +1,7 @@
 //! Individual showcase demonstration pages.
 
 pub(crate) mod ambient;
+pub(crate) mod motion_studio;
 mod app_info;
 mod navigation;
 mod pickers;

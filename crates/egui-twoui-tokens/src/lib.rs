@@ -13,7 +13,8 @@ pub mod typography;
 pub use ambient::{
     color32_to_hsb, derive_polarity_tone, harmonize_accent, hsb_to_color32, hsb_to_rgb,
     paint_ambient_orbs, paint_card_aura, paint_reactive_halo, rgb_to_hsb, AmbientBackdrop,
-    AmbientOrb, AmbientPalette, AmbientPreset, HsbColor, PolarityTone,
+    AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode, AmbientOrb,
+    AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer, AmbientPreset, HsbColor, PolarityTone,
 };
 pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
@@ -325,5 +326,50 @@ mod tests {
             contrast_foreground(Color32::from_rgb(36, 72, 168)),
             gray::GRAY_01
         );
+    }
+
+    #[test]
+    fn ambient_timeline_presets_sample_and_wrap_modes() {
+        let palette = AmbientPalette::default();
+        for clip in [
+            AmbientClip::loading_orbit(),
+            AmbientClip::thinking(),
+            AmbientClip::pulse_once(),
+            AmbientClip::horizon_sweep(),
+            AmbientClip::blank(),
+        ] {
+            let bd = clip.sample(clip.duration_s * 0.5, &palette, true);
+            assert!(!bd.orbs.is_empty(), "clip {} should emit orbs", clip.name);
+        }
+
+        let once = AmbientClip::pulse_once();
+        assert!((once.wrapped_time(9.0) - once.duration_s).abs() < 1e-4);
+
+        let looped = AmbientClip::loading_orbit();
+        assert!((looped.wrapped_time(looped.duration_s + 0.5) - 0.5).abs() < 1e-4);
+
+        let ping = AmbientClip::thinking();
+        assert!((ping.wrapped_time(ping.duration_s + 0.4) - (ping.duration_s - 0.4)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn ambient_timeline_json_roundtrip_and_invalid_input() {
+        let mut original = AmbientClip::thinking();
+        original.keyframes[0].orbs[0].color = AmbientColorRole::Custom(Color32::from_rgb(0x12, 0xAB, 0xEF));
+        let json = original.to_json();
+        let decoded = AmbientClip::from_json(&json).expect("valid ambient clip json");
+        assert_eq!(decoded.name, original.name);
+        assert_eq!(decoded.loop_mode, original.loop_mode);
+        assert_eq!(decoded.keyframes.len(), original.keyframes.len());
+        assert_eq!(
+            decoded.keyframes[0].orbs[0].color,
+            AmbientColorRole::Custom(Color32::from_rgb(0x12, 0xAB, 0xEF))
+        );
+
+        let snippet = decoded.to_rust_snippet();
+        assert!(snippet.contains("AmbientClip"));
+        assert!(snippet.contains("AmbientColorRole::Custom"));
+
+        assert!(AmbientClip::from_json("{ invalid").is_err());
     }
 }

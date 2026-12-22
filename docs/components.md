@@ -7,7 +7,7 @@ API catalog across `TwoUI-Crate` workspace crates (available directly via `egui_
 - **Palette & Modes:** `TwoUiMode`, `TwoUiPalette`, `TwoUiEffects`, `detect_system_mode`
 - **Themes:** `TwoUiTheme`, `apply_theme`, `install_themes`, `install_themes_with_preference`, `set_effects`, `theme_from_ctx`, `theme_from_ui`
 - **Typography:** `TwoUiTypography`, `TwoUiFontWeight`, `install_typography`, `install_custom_font`, `install_custom_variable_font`, `reset_default_fonts`, `has_twoui_fonts`, `font_id`, `font_id_for`
-- **Ambient & Harmonizer:** `AmbientBackdrop`, `AmbientOrb`, `AmbientPalette`, `AmbientPreset`, `PolarityTone`, `harmonize_accent`, `derive_polarity_tone`, `paint_card_aura`, `paint_reactive_halo`, `paint_ambient_orbs`
+- **Ambient, Harmonizer & Timeline:** `AmbientBackdrop`, `AmbientOrb`, `AmbientPalette`, `AmbientPreset`, `PolarityTone`, `AmbientClip`, `AmbientKeyframe`, `AmbientOrbTrackPoint`, `AmbientEasing`, `AmbientLoopMode`, `AmbientColorRole`, `AmbientPlayer`, `harmonize_accent`, `derive_polarity_tone`, `paint_card_aura`, `paint_reactive_halo`, `paint_ambient_orbs`
 - **Motion, Surfaces & Accessibility:** `ElevationTier`, `elevation_shadow`, `concentric_radius`, `paint_floating_capsule`, `paint_frosted_surface`, `show_frosted_frame`, `paint_focus_ring`, `apply_interactive_cursor`, `contrast_foreground`, `enable_backdrop_blur`, `set_backdrop_blur_enabled`, `is_backdrop_blur_enabled`, `cubic_bezier`, `ease_fast_out_slow_in`, `ease_sine_out_70`, `ease_sine_out_80`, `ease_sine_in_out_80`, `ease_release`, `animate_toggle`, `animate_toggle_ctx`
 
 ## Icons (`egui-twoui-icons`)

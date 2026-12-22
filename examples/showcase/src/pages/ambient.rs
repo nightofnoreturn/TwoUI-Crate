@@ -106,7 +106,7 @@ impl Default for AmbientSandboxState {
 }
 
 impl AmbientSandboxState {
-    fn ensure_builtins(&mut self, ctx: &egui::Context) {
+    pub(crate) fn ensure_builtins(&mut self, ctx: &egui::Context) {
         if self.builtins.len() == BuiltinWallpaper::ALL.len() {
             return;
         }
