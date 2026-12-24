@@ -68,11 +68,28 @@ impl AmbientPalette {
     pub fn from_image(image: &ColorImage) -> Self {
         let w = image.width();
         let h = image.height();
-        let raw = image.as_raw();
-        if w == 0 || h == 0 || raw.is_empty() {
+        if w == 0 || h == 0 {
             return Self::default();
         }
-        Self::from_rgba(w, h, raw)
+        let step_x = (w / 64).max(1);
+        let step_y = (h / 64).max(1);
+
+        let mut sampled = Vec::with_capacity(64 * 64 * 4);
+        let mut out_w = 0usize;
+        let mut out_h = 0usize;
+        for y in (0..h).step_by(step_y) {
+            out_h += 1;
+            let mut row_count = 0usize;
+            for x in (0..w).step_by(step_x) {
+                let c = image[(x, y)];
+                sampled.extend_from_slice(&[c.r(), c.g(), c.b(), c.a()]);
+                row_count += 1;
+            }
+            if out_w == 0 {
+                out_w = row_count;
+            }
+        }
+        Self::from_rgba(out_w.max(1), out_h.max(1), &sampled)
     }
 
     /// Extracts an ambient palette from raw straight RGBA bytes (`rgba.len() >= width * height * 4`).
