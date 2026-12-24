@@ -172,8 +172,17 @@ mod tests {
         for icon in TwoUiIcon::ALL {
             let image = rasterize_svg(icon.svg_markup(), 32)
                 .unwrap_or_else(|| panic!("failed to rasterize {}", icon.name()));
-            assert_eq!(image.size, [32, 32], "unexpected dimensions for {}", icon.name());
-            let lit_pixels = image.pixels.iter().filter(|c| c.a() > 0).count();
+            assert_eq!(
+                [image.width(), image.height()],
+                [32, 32],
+                "unexpected dimensions for {}",
+                icon.name()
+            );
+            let lit_pixels = image
+                .as_raw()
+                .chunks_exact(4)
+                .filter(|px| px[3] > 0)
+                .count();
             assert!(
                 lit_pixels > 5,
                 "{} rasterized with too few visible pixels ({lit_pixels})",
@@ -190,8 +199,8 @@ mod tests {
     #[test]
     fn search_icon_preserves_hollow_lens_center() {
         let image = rasterize_svg(TwoUiIcon::Search.svg_markup(), 48).expect("search raster");
-        let center_pixel = image.pixels[21 * 48 + 21];
-        assert_eq!(center_pixel.a(), 0, "search lens interior must stay transparent");
+        let center_alpha = image.as_raw()[(21 * 48 + 21) * 4 + 3];
+        assert_eq!(center_alpha, 0, "search lens interior must stay transparent");
     }
 
     #[test]
@@ -233,9 +242,9 @@ mod tests {
             let outline_img = rasterize_svg(icon.outlined().svg_markup(), 48)
                 .unwrap_or_else(|| panic!("failed to rasterize outline {}", icon.name()));
             let diff_pixels = filled_img
-                .pixels
-                .iter()
-                .zip(&outline_img.pixels)
+                .as_raw()
+                .chunks_exact(4)
+                .zip(outline_img.as_raw().chunks_exact(4))
                 .filter(|(a, b)| a != b)
                 .count();
             assert!(
@@ -248,14 +257,14 @@ mod tests {
         let star_filled = rasterize_svg(TwoUiIcon::Star.filled().svg_markup(), 48).expect("star filled");
         let star_outline =
             rasterize_svg(TwoUiIcon::Star.outlined().svg_markup(), 48).expect("star outline");
-        assert_eq!(star_filled.pixels[24 * 48 + 24].a(), 255);
-        assert_eq!(star_outline.pixels[24 * 48 + 24].a(), 0);
+        assert_eq!(star_filled.as_raw()[(24 * 48 + 24) * 4 + 3], 255);
+        assert_eq!(star_outline.as_raw()[(24 * 48 + 24) * 4 + 3], 0);
 
         let share_filled =
             rasterize_svg(TwoUiIcon::Share.filled().svg_markup(), 48).expect("share filled");
         let share_outline =
             rasterize_svg(TwoUiIcon::Share.outlined().svg_markup(), 48).expect("share outline");
-        assert_eq!(share_filled.pixels[24 * 48 + 13].a(), 255);
-        assert_eq!(share_outline.pixels[24 * 48 + 13].a(), 0);
+        assert_eq!(share_filled.as_raw()[(24 * 48 + 13) * 4 + 3], 255);
+        assert_eq!(share_outline.as_raw()[(24 * 48 + 13) * 4 + 3], 0);
     }
 }

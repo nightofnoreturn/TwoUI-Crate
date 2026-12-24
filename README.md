@@ -23,8 +23,8 @@ Add `egui-twoui` in `Cargo.toml`:
 
 ```toml
 [dependencies]
-egui = "0.37.0"
-egui-twoui = { git = "https://github.com/nightofnoreturn/TwoUI-Crate", package = "egui-twoui" }
+egui = "0.38"
+egui-twoui = { git = "https://github.com/nightofnoreturn/TwoUI-Crate", tag = "v0.1.0", package = "egui-twoui" }
 ```
 
 ```rust

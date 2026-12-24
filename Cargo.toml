@@ -17,9 +17,9 @@ repository = "https://github.com/nightofnoreturn/TwoUI-Crate"
 authors = ["nightofnoreturn"]
 
 [workspace.dependencies]
-egui = "0.37.0"
-eframe = { version = "0.37.0", features = ["glow"] }
-egui_glow = "0.37.0"
+egui = "0.38"
+eframe = { version = "0.38", features = ["glow"] }
+egui_glow = "0.38"
 glow = "0.17.0"
 resvg = { version = "0.50.0", default-features = false }
 qrcode = { version = "0.14.1", default-features = false }
