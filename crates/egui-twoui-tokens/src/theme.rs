@@ -142,7 +142,6 @@ impl TwoUiTheme {
         visuals.faint_bg_color = p.surface_container;
         visuals.extreme_bg_color = p.round_and_bg;
         visuals.text_edit_bg_color = Some(p.surface_container);
-        visuals.code_bg_color = p.surface_container;
         visuals.warn_fg_color = p.functional_orange;
         visuals.error_fg_color = p.functional_red;
 
