@@ -12,7 +12,7 @@ use egui::{vec2, Color32, FontId, Galley, Painter, Pos2, Rect, Response, Sense, 
 use crate::{font_id, TwoUiFontWeight};
 
 /// A single color stop along a [`TextGradient`] (`0.0..=1.0`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GradientStop {
     /// Normalized position along the gradient axis (`0.0..=1.0`).
     pub pos: f32,
@@ -159,7 +159,7 @@ impl TextShadow {
         let alpha = if dark_mode { 110 } else { 48 };
         Self {
             offset: vec2(0.0, 1.5),
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, alpha),
+            color: Color32::from_rgba_premultiplied(0, 0, 0, alpha),
         }
     }
 }
