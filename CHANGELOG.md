@@ -2,6 +2,11 @@
 
 All notable changes to `TwoUI-Crate` are documented here.
 
+## [0.1.3] - 2026-12-27
+
+### Fixed
+- **Floating Title Pill Deadlock**: Fixed a re-entrant `Context` `RwLock` deadlock in `TwoUiScaffold` when clicking the floating title pill by reading `ui.input(|i| i.time)` before acquiring `ui.ctx().data_mut(...)`.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added

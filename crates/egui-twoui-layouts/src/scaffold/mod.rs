@@ -76,6 +76,22 @@ impl ScrollToTopAnim {
     }
 }
 
+fn start_scroll_to_top(ui: &Ui, scroll_top_id: Id, start_y: f32) {
+    let now = ui.input(|i| i.time);
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(
+            scroll_top_id,
+            Some(ScrollToTopAnim {
+                start_y,
+                elapsed_s: 0.0,
+                duration_s: ScrollToTopAnim::DURATION_S,
+                last_time: Some(now),
+            }),
+        );
+    });
+    ui.ctx().request_repaint();
+}
+
 /// Collapsing AppBar scaffold with floating toolbar pills, centered body column, and optional window controls.
 pub struct TwoUiScaffold<'a> {
     id_salt: &'a str,
@@ -431,18 +447,7 @@ impl<'a> TwoUiScaffold<'a> {
         );
 
         if title_clicked && self.scroll_to_top_on_title_click && current_scroll_y > 1.0 {
-            ui.ctx().data_mut(|d| {
-                d.insert_temp(
-                    scroll_top_id,
-                    Some(ScrollToTopAnim {
-                        start_y: current_scroll_y,
-                        elapsed_s: 0.0,
-                        duration_s: ScrollToTopAnim::DURATION_S,
-                        last_time: Some(ui.input(|i| i.time)),
-                    }),
-                );
-            });
-            ui.ctx().request_repaint();
+            start_scroll_to_top(ui, scroll_top_id, current_scroll_y);
         }
 
         ScaffoldResponse {
@@ -539,5 +544,19 @@ mod tests {
         assert_eq!(toolbar::compute_title_pill_width(6.0, 240.0), Some(48.0));
         assert_eq!(toolbar::compute_title_pill_width(100.0, 240.0), Some(132.0));
         assert_eq!(toolbar::compute_title_pill_width(400.0, 180.0), Some(180.0));
+    }
+
+    #[test]
+    fn start_scroll_to_top_does_not_deadlock_ctx_locks() {
+        let ctx = egui::Context::default();
+        let id = Id::unique("scroll_to_top_lock_test");
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            start_scroll_to_top(ui, id, 240.0);
+        });
+        output.textures_delta.clear();
+        let stored = ctx
+            .data(|d| d.get_temp::<Option<ScrollToTopAnim>>(id))
+            .flatten();
+        assert_eq!(stored.map(|a| a.start_y), Some(240.0));
     }
 }
