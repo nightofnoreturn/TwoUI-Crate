@@ -27,11 +27,17 @@ pub(crate) fn paint_full_drawer_panel(
     card_vis: f32,
     interpolated_alpha: f32,
     header_action: Option<(TwoUiIcon, &'static str)>,
+    transparent_backdrop: bool,
+    card_fill: Option<Color32>,
 ) -> (bool, bool) {
     let p = &theme.palette;
     let dark = theme.mode.is_dark();
     let item_radius = concentric_radius(dimens::DRAWER_CORNER_RADIUS, 4.0);
-    let panel_frame = Frame::NONE.fill(p.round_and_bg);
+    let panel_frame = if transparent_backdrop {
+        Frame::NONE
+    } else {
+        Frame::NONE.fill(p.round_and_bg)
+    };
     let mut selection_changed = false;
     let mut action_clicked = false;
 
@@ -65,8 +71,9 @@ pub(crate) fn paint_full_drawer_panel(
                 if shadow != egui::epaint::Shadow::NONE {
                     ui.painter().add(shadow.as_shape(card_rect, card_r));
                 }
+                let base_card_fill = card_fill.unwrap_or(p.drawer_surface);
                 ui.painter()
-                    .rect_filled(card_rect, card_r, p.drawer_surface.gamma_multiply(card_vis));
+                    .rect_filled(card_rect, card_r, base_card_fill.gamma_multiply(card_vis));
             }
 
             if card_w >= 56.0 && interpolated_alpha > 0.01 {

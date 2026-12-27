@@ -2,6 +2,11 @@
 
 All notable changes to `TwoUI-Crate` are documented here.
 
+## [0.1.4] - 2026-12-27
+
+### Added
+- **Opt-in Drawer Backdrop & Card Fill**: Added `TwoUiDrawer::transparent_backdrop(bool)` (default `false`) and `TwoUiDrawer::card_fill(Color32)` (default `None`) so fullscreen ambient backgrounds flow seamlessly behind the `10dp` inset and `22dp` rounded drawer card with optional translucent surface tinting.
+
 ## [0.1.3] - 2026-12-27
 
 ### Fixed

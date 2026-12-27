@@ -50,6 +50,8 @@ pub struct TwoUiDrawer<'a> {
     selected_id: &'a mut usize,
     width: f32,
     rail_on_wide: bool,
+    transparent_backdrop: bool,
+    card_fill: Option<Color32>,
 }
 
 impl<'a> TwoUiDrawer<'a> {
@@ -66,6 +68,8 @@ impl<'a> TwoUiDrawer<'a> {
             selected_id,
             width: dimens::DRAWER_WIDTH_OPEN,
             rail_on_wide: true,
+            transparent_backdrop: false,
+            card_fill: None,
         }
     }
 
@@ -78,6 +82,19 @@ impl<'a> TwoUiDrawer<'a> {
     /// navigation toggle (`true` by default), or hides navigation completely (`false`).
     pub fn rail_on_wide(mut self, enabled: bool) -> Self {
         self.rail_on_wide = enabled;
+        self
+    }
+
+    /// When `true`, leaves the outer side-panel backdrop transparent so a fullscreen ambient
+    /// background flows seamlessly behind the `10dp` inset and `22dp` rounded corners.
+    pub fn transparent_backdrop(mut self, enabled: bool) -> Self {
+        self.transparent_backdrop = enabled;
+        self
+    }
+
+    /// Overrides the rounded drawer card fill color (defaults to the theme `drawer_surface`).
+    pub fn card_fill(mut self, fill: Color32) -> Self {
+        self.card_fill = Some(fill);
         self
     }
 
@@ -133,6 +150,8 @@ impl<'a> TwoUiDrawer<'a> {
                 card_vis,
                 interpolated_alpha,
                 header_action,
+                self.transparent_backdrop,
+                self.card_fill,
             );
             selection_changed |= sel;
             action_clicked |= act;
@@ -183,4 +202,23 @@ pub(crate) fn paint_drawer_dots(
     ];
     ui.painter()
         .extend(Shape::dotted_line(&pts, dot_col, 6.0, 1.0));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drawer_backdrop_and_card_fill_defaults_and_builders() {
+        let mut selected = 0usize;
+        let entries: [DrawerEntry<'_>; 0] = [];
+        let drawer = TwoUiDrawer::new("test_drawer", "Menu", &entries, &mut selected);
+        assert!(!drawer.transparent_backdrop);
+        assert_eq!(drawer.card_fill, None);
+
+        let custom_fill = Color32::from_rgba_unmultiplied(24, 28, 36, 204);
+        let configured = drawer.transparent_backdrop(true).card_fill(custom_fill);
+        assert!(configured.transparent_backdrop);
+        assert_eq!(configured.card_fill, Some(custom_fill));
+    }
 }
