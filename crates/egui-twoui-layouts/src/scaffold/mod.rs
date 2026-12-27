@@ -188,7 +188,18 @@ impl<'a> TwoUiScaffold<'a> {
                 .map(|prev| (now - prev).clamp(0.0, 0.1) as f32)
                 .unwrap_or(0.0);
             anim.last_time = Some(now);
-            let manual_dy = ui.input(|i| i.raw_scroll_delta.y + i.smooth_scroll_delta.y);
+            let manual_dy = ui.input(|i| {
+                let raw_y: f32 = i
+                    .raw
+                    .events
+                    .iter()
+                    .filter_map(|e| match e {
+                        egui::Event::MouseWheel { delta, .. } => Some(delta.y),
+                        _ => None,
+                    })
+                    .sum();
+                raw_y + i.smooth_scroll_delta.y
+            });
             match anim.step_dt(dt, manual_dy, forced_scroll_y.is_some()) {
                 Some((y, true)) => {
                     anim_scroll_y = Some(y);
