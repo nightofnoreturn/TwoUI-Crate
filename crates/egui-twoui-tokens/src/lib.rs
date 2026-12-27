@@ -489,7 +489,7 @@ mod tests {
         let left = Color32::from_rgb(0x10, 0xD0, 0x90);
         let right = Color32::from_rgb(0xFF, 0xB0, 0x20);
 
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             let galley = ui.painter().layout_no_wrap(
                 "TwoUI Gradient".to_owned(),
                 egui::FontId::proportional(28.0),
@@ -515,5 +515,6 @@ mod tests {
             assert!(min_x_v.color.b() > max_x_v.color.b());
             assert!(max_x_v.color.r() > min_x_v.color.r());
         });
+        output.textures_delta.clear();
     }
 }
