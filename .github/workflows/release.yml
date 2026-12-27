@@ -27,17 +27,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build release binary
         run: cargo build --release -p twoui-showcase
-      - name: Package Windows archive
+      - name: Prepare Windows binary
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/win | Out-Null
-          Copy-Item target/release/twoui-showcase.exe dist/win/
-          Copy-Item README.md dist/win/
-          Compress-Archive -Path dist/win/* -DestinationPath twoui-showcase-windows-x86_64.zip -Force
+          Copy-Item target/release/twoui-showcase.exe twoui-showcase-windows-x86_64.exe -Force
       - uses: actions/upload-artifact@v7
         with:
           name: dist-windows
-          path: twoui-showcase-windows-x86_64.zip
+          path: twoui-showcase-windows-x86_64.exe
           if-no-files-found: error
 
   build-linux:
@@ -91,5 +88,5 @@ jobs:
           name: TwoUI-Crate Showcase ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
           generate_release_notes: true
           files: |
-            release-assets/twoui-showcase-windows-x86_64.zip
+            release-assets/twoui-showcase-windows-x86_64.exe
             release-assets/twoui-showcase-linux-x86_64.tar.gz
