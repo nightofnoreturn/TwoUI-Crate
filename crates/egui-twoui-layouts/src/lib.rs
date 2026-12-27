@@ -23,9 +23,9 @@ pub use panes::{
     TwoUiFloatingToolbar, TwoUiNavigationRail, TwoUiSideSheet,
 };
 pub use scaffold::{
-    apply_borderless_window_resize, show_bottom_floating_bar, ScaffoldNavButton,
-    ScaffoldResponse, SuggestAppBar, SuggestAppBarModel, SuggestAppBarResponse, TwoUiScaffold,
-    ViewPagerAppBar, ViewPagerAppBarResponse,
+    apply_borderless_window_resize, show_bottom_floating_bar, ScaffoldHeaderStyle,
+    ScaffoldNavButton, ScaffoldResponse, SuggestAppBar, SuggestAppBarModel,
+    SuggestAppBarResponse, TwoUiScaffold, ViewPagerAppBar, ViewPagerAppBarResponse,
 };
 
 /// Shared `egui::Context` temp key syncing whether the primary [`TwoUiScaffold`]

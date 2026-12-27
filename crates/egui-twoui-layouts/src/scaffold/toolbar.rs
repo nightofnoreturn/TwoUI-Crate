@@ -5,11 +5,20 @@ use egui::{
 };
 use egui_twoui_icons::TwoUiIcon;
 use egui_twoui_tokens::{
-    dimens, font_id, paint_frosted_surface_elevated, ElevationTier, TwoUiFontWeight, TwoUiPalette,
+    apply_interactive_cursor, dimens, font_id, interaction_factors,
+    paint_frosted_surface_elevated, recoil_rect, ElevationTier, TwoUiFontWeight, TwoUiPalette,
 };
 use egui_twoui_widgets::button::TwoUiIconButton;
 
-use super::{window_controls::paint_window_controls, ScaffoldNavButton};
+use super::{window_controls::paint_window_controls, ScaffoldHeaderStyle, ScaffoldNavButton};
+
+pub(crate) fn compute_title_pill_width(text_width: f32, avail_title_w: f32) -> Option<f32> {
+    if avail_title_w <= 36.0 {
+        return None;
+    }
+    let min_w = 48.0_f32.min(avail_title_w);
+    Some((text_width + 32.0).clamp(min_w, avail_title_w))
+}
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_sticky_toolbar(
@@ -17,6 +26,8 @@ pub(crate) fn render_sticky_toolbar(
     id_salt: &str,
     title: &str,
     nav_button: ScaffoldNavButton,
+    header_style: ScaffoldHeaderStyle,
+    title_pill_tooltip: Option<&str>,
     show_window_controls: bool,
     header_rect: Rect,
     top_inset: f32,
@@ -27,8 +38,9 @@ pub(crate) fn render_sticky_toolbar(
     p: &TwoUiPalette,
     dark: bool,
     toolbar_actions: impl FnOnce(&mut Ui),
-) -> bool {
+) -> (bool, bool) {
     let mut nav_clicked = false;
+    let mut title_clicked = false;
     let nav_icon = match nav_button {
         ScaffoldNavButton::None => None,
         ScaffoldNavButton::Back => Some((TwoUiIcon::Back, "Back")),
@@ -143,31 +155,112 @@ pub(crate) fn render_sticky_toolbar(
                 ui.ctx().request_repaint();
             }
 
-            let title_reserve = if compact_title_alpha > 0.02 {
-                let avail_title_w = (cluster_rect.left() - 12.0 - left_cursor_x).max(0.0);
-                if avail_title_w > 24.0 {
-                    let title_col = p.text_primary.gamma_multiply(compact_title_alpha);
-                    let tg = ui.painter().layout_no_wrap(
-                        title.to_owned(),
-                        font_id(ui, dimens::TEXT_TOOLBAR_TITLE, TwoUiFontWeight::SemiBold),
-                        title_col,
-                    );
-                    let draw_w = tg.size().x.min(avail_title_w);
-                    let tr = Rect::from_min_size(
-                        pos2(left_cursor_x, row_rect.top()),
-                        vec2(draw_w, row_h),
-                    );
-                    ui.painter().with_clip_rect(tr).galley(
-                        pos2(tr.left(), tr.center().y - tg.size().y * 0.5),
-                        tg,
-                        title_col,
-                    );
-                    draw_w + 10.0
-                } else {
-                    0.0
+            let title_reserve = match header_style {
+                ScaffoldHeaderStyle::Standard => {
+                    if compact_title_alpha > 0.02 {
+                        let avail_title_w = (cluster_rect.left() - 12.0 - left_cursor_x).max(0.0);
+                        if avail_title_w > 24.0 {
+                            let title_col = p.text_primary.gamma_multiply(compact_title_alpha);
+                            let tg = ui.painter().layout_no_wrap(
+                                title.to_owned(),
+                                font_id(ui, dimens::TEXT_TOOLBAR_TITLE, TwoUiFontWeight::SemiBold),
+                                title_col,
+                            );
+                            let draw_w = tg.size().x.min(avail_title_w);
+                            let tr = Rect::from_min_size(
+                                pos2(left_cursor_x, row_rect.top()),
+                                vec2(draw_w, row_h),
+                            );
+                            ui.painter().with_clip_rect(tr).galley(
+                                pos2(tr.left(), tr.center().y - tg.size().y * 0.5),
+                                tg,
+                                title_col,
+                            );
+                            draw_w + 10.0
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    }
                 }
-            } else {
-                0.0
+                ScaffoldHeaderStyle::FloatingPills => {
+                    if projection_t > 0.01 && !title.is_empty() {
+                        let avail_title_w = (cluster_rect.left() - 12.0 - left_cursor_x).max(0.0);
+                        let title_col = p.text_primary.gamma_multiply(projection_t);
+                        let tg = ui.painter().layout_no_wrap(
+                            title.to_owned(),
+                            font_id(ui, 16.5, TwoUiFontWeight::SemiBold),
+                            title_col,
+                        );
+                        if let Some(pill_w) = compute_title_pill_width(tg.size().x, avail_title_w) {
+                            let pill_rect = Rect::from_min_size(
+                                pos2(left_cursor_x, row_rect.top()),
+                                vec2(pill_w, row_h),
+                            );
+                            let (press_t, hover_t) = if projection_t > 0.35 {
+                                let mut resp = apply_interactive_cursor(
+                                    ui.interact(
+                                        pill_rect,
+                                        Id::unique((id_salt, "twoui_title_pill")),
+                                        Sense::click(),
+                                    ),
+                                    true,
+                                );
+                                if let Some(tip) = title_pill_tooltip {
+                                    resp = resp.on_hover_text(tip);
+                                }
+                                if resp.clicked() {
+                                    title_clicked = true;
+                                }
+                                interaction_factors(ui, &resp)
+                            } else {
+                                (0.0, 0.0)
+                            };
+
+                            let visual_rect = recoil_rect(pill_rect, press_t, 0.8);
+                            let rounding = CornerRadius::same(dimens::CAPSULE_CORNER_RADIUS);
+                            paint_frosted_surface_elevated(
+                                ui,
+                                visual_rect,
+                                rounding,
+                                p.floating_projection,
+                                ElevationTier::Sm,
+                                dark,
+                                projection_t,
+                            );
+                            if hover_t > 0.005 {
+                                ui.painter().rect_filled(
+                                    visual_rect,
+                                    rounding,
+                                    p.hover_overlay.gamma_multiply(hover_t * projection_t),
+                                );
+                            }
+                            if press_t > 0.005 {
+                                ui.painter().rect_filled(
+                                    visual_rect,
+                                    rounding,
+                                    p.press_overlay.gamma_multiply(press_t * projection_t),
+                                );
+                            }
+                            let text_clip = visual_rect.shrink2(vec2(16.0, 0.0));
+                            ui.painter().with_clip_rect(text_clip).galley(
+                                pos2(text_clip.left(), visual_rect.center().y - tg.size().y * 0.5),
+                                tg,
+                                title_col,
+                            );
+                            if projection_t > 0.35 {
+                                pill_rect.width() + 10.0
+                            } else {
+                                0.0
+                            }
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    }
+                }
             };
 
             if show_window_controls {
@@ -197,5 +290,5 @@ pub(crate) fn render_sticky_toolbar(
             }
         });
 
-    nav_clicked
+    (nav_clicked, title_clicked)
 }

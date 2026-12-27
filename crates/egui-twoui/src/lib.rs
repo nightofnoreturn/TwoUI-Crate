@@ -29,6 +29,8 @@ pub use egui_twoui_widgets as widgets;
 
 #[cfg(feature = "layouts")]
 pub use egui_twoui_layouts as layouts;
+#[cfg(feature = "layouts")]
+pub use egui_twoui_layouts::ScaffoldHeaderStyle;
 
 #[cfg(feature = "widgets")]
 pub use ext::TwoUiExt;
@@ -140,7 +142,8 @@ pub mod prelude {
         ColorPickerItem, DialogAction, DrawerEntry, EditTextItem, FloatingPaneLayout,
         FloatingPaneMode, FloatingPaneState, FloatingToolbarItem, GridMenuItem, ListPreferenceItem,
         MultiSelectItem, NavRailItem, PopOverPosition, PopupMenuEntry, ProgressDialogStyle,
-        ResponsivePaneLayout, ScaffoldNavButton, ScaffoldResponse, SeekBarItem, SideSheetEdge,
+        ResponsivePaneLayout, ScaffoldHeaderStyle, ScaffoldNavButton, ScaffoldResponse,
+        SeekBarItem, SideSheetEdge,
         SuggestAppBar, SuggestAppBarModel, SuggestAppBarResponse, TwoUiBottomSheet,
         TwoUiContextMenuState, TwoUiDialog, TwoUiDrawer, TwoUiFloatingToolbar, TwoUiGridMenuDialog,
         TwoUiNavigationRail, TwoUiPopOver, TwoUiPopupMenu, TwoUiProgressDialog, TwoUiScaffold,

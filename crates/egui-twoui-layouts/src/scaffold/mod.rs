@@ -28,9 +28,52 @@ pub enum ScaffoldNavButton {
     DrawerMenu,
 }
 
+/// Header transition style for [`TwoUiScaffold`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScaffoldHeaderStyle {
+    /// Default 3-phase collapsing AppBar (Expanded -> solid bar -> floating action pills).
+    #[default]
+    Standard,
+    /// 2-phase borderless mode: skips the solid top bar and transitions directly into
+    /// synchronized frosted pills (nav + interactive title pill + trailing actions/controls).
+    FloatingPills,
+}
+
 /// Output returned by [`TwoUiScaffold::show`].
 pub struct ScaffoldResponse {
     pub nav_clicked: bool,
+    pub title_clicked: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ScrollToTopAnim {
+    start_y: f32,
+    elapsed_s: f32,
+    duration_s: f32,
+    last_time: Option<f64>,
+}
+
+impl ScrollToTopAnim {
+    const DURATION_S: f32 = 0.28;
+
+    fn step_dt(
+        &mut self,
+        dt: f32,
+        manual_scroll_delta_y: f32,
+        forced_scroll_override: bool,
+    ) -> Option<(f32, bool)> {
+        if forced_scroll_override || manual_scroll_delta_y.abs() > 0.1 {
+            return None;
+        }
+        self.elapsed_s += dt.clamp(0.0, 0.1);
+        let raw_t = (self.elapsed_s / self.duration_s.max(1e-4)).clamp(0.0, 1.0);
+        let next_y = self.start_y * (1.0 - ease_sine_out_80(raw_t));
+        if raw_t >= 1.0 || next_y <= 0.5 {
+            Some((0.0, true))
+        } else {
+            Some((next_y, false))
+        }
+    }
 }
 
 /// Collapsing AppBar scaffold with floating toolbar pills, centered body column, and optional window controls.
@@ -39,6 +82,9 @@ pub struct TwoUiScaffold<'a> {
     title: &'a str,
     subtitle: Option<&'a str>,
     nav_button: ScaffoldNavButton,
+    header_style: ScaffoldHeaderStyle,
+    title_pill_tooltip: Option<&'a str>,
+    scroll_to_top_on_title_click: bool,
     max_content_width: Option<f32>,
     extended_height: f32,
     show_window_controls: bool,
@@ -51,6 +97,9 @@ impl<'a> TwoUiScaffold<'a> {
             title,
             subtitle: None,
             nav_button: ScaffoldNavButton::None,
+            header_style: ScaffoldHeaderStyle::Standard,
+            title_pill_tooltip: None,
+            scroll_to_top_on_title_click: true,
             max_content_width: Some(840.0),
             extended_height: dimens::EXTENDED_APPBAR_EXTRA_HEIGHT,
             show_window_controls: false,
@@ -64,6 +113,24 @@ impl<'a> TwoUiScaffold<'a> {
 
     pub fn nav_button(mut self, nav: ScaffoldNavButton) -> Self {
         self.nav_button = nav;
+        self
+    }
+
+    /// Selects between the default 3-phase solid header and borderless 2-phase floating pills.
+    pub fn header_style(mut self, style: ScaffoldHeaderStyle) -> Self {
+        self.header_style = style;
+        self
+    }
+
+    /// Sets an optional hover tooltip for the floating title pill in [`ScaffoldHeaderStyle::FloatingPills`].
+    pub fn title_pill_tooltip(mut self, tooltip: impl Into<Option<&'a str>>) -> Self {
+        self.title_pill_tooltip = tooltip.into();
+        self
+    }
+
+    /// Controls whether clicking the floating title pill smoothly scrolls back to `y = 0.0` (default `true`).
+    pub fn scroll_to_top_on_title_click(mut self, enabled: bool) -> Self {
+        self.scroll_to_top_on_title_click = enabled;
         self
     }
 
@@ -99,6 +166,7 @@ impl<'a> TwoUiScaffold<'a> {
 
         let scroll_mem_id = Id::unique((self.id_salt, "twoui_appbar_scroll"));
         let force_scroll_id = Id::unique((self.id_salt, "twoui_force_scroll_y"));
+        let scroll_top_id = Id::unique((self.id_salt, "twoui_scroll_to_top"));
         let forced_scroll_y: Option<f32> = ui
             .ctx()
             .data_mut(|d| d.get_temp::<Option<f32>>(force_scroll_id))
@@ -107,7 +175,41 @@ impl<'a> TwoUiScaffold<'a> {
             ui.ctx()
                 .data_mut(|d| d.insert_temp::<Option<f32>>(force_scroll_id, None));
         }
-        let prev_scroll_y: f32 = forced_scroll_y.unwrap_or_else(|| {
+
+        let mut anim_scroll_y: Option<f32> = None;
+        let active_anim: Option<ScrollToTopAnim> = ui
+            .ctx()
+            .data(|d| d.get_temp::<Option<ScrollToTopAnim>>(scroll_top_id))
+            .flatten();
+        if let Some(mut anim) = active_anim {
+            let now = ui.input(|i| i.time);
+            let dt = anim
+                .last_time
+                .map(|prev| (now - prev).clamp(0.0, 0.1) as f32)
+                .unwrap_or(0.0);
+            anim.last_time = Some(now);
+            let manual_dy = ui.input(|i| i.raw_scroll_delta.y + i.smooth_scroll_delta.y);
+            match anim.step_dt(dt, manual_dy, forced_scroll_y.is_some()) {
+                Some((y, true)) => {
+                    anim_scroll_y = Some(y);
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp::<Option<ScrollToTopAnim>>(scroll_top_id, None));
+                }
+                Some((y, false)) => {
+                    anim_scroll_y = Some(y);
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(scroll_top_id, Some(anim)));
+                    ui.ctx().request_repaint();
+                }
+                None => {
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp::<Option<ScrollToTopAnim>>(scroll_top_id, None));
+                }
+            }
+        }
+
+        let effective_forced_y = forced_scroll_y.or(anim_scroll_y);
+        let prev_scroll_y: f32 = effective_forced_y.unwrap_or_else(|| {
             ui.ctx()
                 .data(|d| d.get_temp::<f32>(scroll_mem_id))
                 .unwrap_or(0.0)
@@ -123,15 +225,48 @@ impl<'a> TwoUiScaffold<'a> {
         } else {
             (prev_scroll_y / ext_h).clamp(0.0, 1.0)
         };
-        let hide_threshold = if ext_h > 1.0 { ext_h + 28.0 } else { 44.0 };
-        let appbar_hidden = prev_scroll_y >= hide_threshold;
-        let projection_t = animate_toggle(
-            ui,
-            Id::unique((self.id_salt, "twoui_proj_alpha")),
-            appbar_hidden,
-            0.18,
-            ease_sine_out_80,
-        );
+        let (projection_t, header_bar_vis, compact_title_alpha) = match self.header_style {
+            ScaffoldHeaderStyle::Standard => {
+                let hide_threshold = if ext_h > 1.0 { ext_h + 28.0 } else { 44.0 };
+                let appbar_hidden = prev_scroll_y >= hide_threshold;
+                let proj = animate_toggle(
+                    ui,
+                    Id::unique((self.id_salt, "twoui_proj_alpha")),
+                    appbar_hidden,
+                    0.18,
+                    ease_sine_out_80,
+                );
+                let bar_vis = animate_toggle(
+                    ui,
+                    Id::unique((self.id_salt, "twoui_hdr_bar_vis")),
+                    collapse_t > 0.72 && !appbar_hidden,
+                    0.16,
+                    ease_sine_out_80,
+                );
+                let title_alpha = if ext_h <= 1.0 {
+                    if appbar_hidden { 0.0 } else { 1.0 }
+                } else {
+                    ((collapse_t - 0.62) / 0.34).clamp(0.0, 1.0) * (1.0 - proj)
+                };
+                (proj, bar_vis, title_alpha)
+            }
+            ScaffoldHeaderStyle::FloatingPills => {
+                let pills_threshold = if ext_h > 1.0 {
+                    (ext_h * 0.42).max(48.0)
+                } else {
+                    24.0
+                };
+                let pills_active = prev_scroll_y >= pills_threshold;
+                let proj = animate_toggle(
+                    ui,
+                    Id::unique((self.id_salt, "twoui_proj_alpha")),
+                    pills_active,
+                    0.18,
+                    ease_sine_out_80,
+                );
+                (proj, 0.0, 0.0)
+            }
+        };
         if matches!(self.nav_button, ScaffoldNavButton::DrawerMenu) {
             let sync_id = crate::toolbar_projection_state_id();
             let prev_sync: f32 = ui.ctx().data(|d| d.get_temp::<f32>(sync_id)).unwrap_or(0.0);
@@ -140,18 +275,6 @@ impl<'a> TwoUiScaffold<'a> {
             }
             ui.ctx().data_mut(|d| d.insert_temp(sync_id, projection_t));
         }
-        let header_bar_vis = animate_toggle(
-            ui,
-            Id::unique((self.id_salt, "twoui_hdr_bar_vis")),
-            collapse_t > 0.72 && !appbar_hidden,
-            0.16,
-            ease_sine_out_80,
-        );
-        let compact_title_alpha = if ext_h <= 1.0 {
-            if appbar_hidden { 0.0 } else { 1.0 }
-        } else {
-            ((collapse_t - 0.62) / 0.34).clamp(0.0, 1.0) * (1.0 - projection_t)
-        };
 
         let avail = ui.available_rect_before_wrap();
         let header_rect = Rect::from_min_size(avail.min, vec2(avail.width().max(160.0), header_h));
@@ -172,7 +295,7 @@ impl<'a> TwoUiScaffold<'a> {
             .id_salt((self.id_salt, "twoui_body_scroll"))
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .auto_shrink([false, false]);
-        if let Some(target_y) = forced_scroll_y {
+        if let Some(target_y) = effective_forced_y {
             scroll_area = scroll_area.vertical_scroll_offset(target_y);
         }
         let scroll_out = scroll_area.show(ui, |ui| {
@@ -277,11 +400,13 @@ impl<'a> TwoUiScaffold<'a> {
             dark,
         );
 
-        let nav_clicked = toolbar::render_sticky_toolbar(
+        let (nav_clicked, title_clicked) = toolbar::render_sticky_toolbar(
             ui,
             self.id_salt,
             title_str,
             self.nav_button,
+            self.header_style,
+            self.title_pill_tooltip,
             self.show_window_controls,
             header_rect,
             top_inset,
@@ -294,7 +419,25 @@ impl<'a> TwoUiScaffold<'a> {
             toolbar_actions,
         );
 
-        ScaffoldResponse { nav_clicked }
+        if title_clicked && self.scroll_to_top_on_title_click && current_scroll_y > 1.0 {
+            ui.ctx().data_mut(|d| {
+                d.insert_temp(
+                    scroll_top_id,
+                    Some(ScrollToTopAnim {
+                        start_y: current_scroll_y,
+                        elapsed_s: 0.0,
+                        duration_s: ScrollToTopAnim::DURATION_S,
+                        last_time: Some(ui.input(|i| i.time)),
+                    }),
+                );
+            });
+            ui.ctx().request_repaint();
+        }
+
+        ScaffoldResponse {
+            nav_clicked,
+            title_clicked,
+        }
     }
 }
 
@@ -327,4 +470,63 @@ pub fn show_bottom_floating_bar(
             ui.set_max_width(max_bar_w);
             add_contents(ui);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn header_style_defaults_to_standard() {
+        assert_eq!(ScaffoldHeaderStyle::default(), ScaffoldHeaderStyle::Standard);
+        let s = TwoUiScaffold::new("test", "Title");
+        assert_eq!(s.header_style, ScaffoldHeaderStyle::Standard);
+        assert!(s.scroll_to_top_on_title_click);
+    }
+
+    #[test]
+    fn scroll_to_top_converges_to_zero_and_cancels_on_manual_input() {
+        let mut anim = ScrollToTopAnim {
+            start_y: 480.0,
+            elapsed_s: 0.0,
+            duration_s: ScrollToTopAnim::DURATION_S,
+            last_time: None,
+        };
+        let mut last_y = anim.start_y;
+        let mut finished = false;
+        for _ in 0..20 {
+            match anim.step_dt(0.025, 0.0, false) {
+                Some((y, done)) => {
+                    assert!(y <= last_y + 1e-4);
+                    last_y = y;
+                    if done {
+                        finished = true;
+                        break;
+                    }
+                }
+                None => panic!("expected animation to continue"),
+            }
+        }
+        assert!(finished);
+        assert_eq!(last_y, 0.0);
+
+        // Cancels immediately on manual wheel delta or forced scrollbar jump.
+        let mut wheel_anim = ScrollToTopAnim {
+            start_y: 300.0,
+            elapsed_s: 0.0,
+            duration_s: ScrollToTopAnim::DURATION_S,
+            last_time: None,
+        };
+        assert_eq!(wheel_anim.step_dt(0.016, -12.0, false), None);
+        assert_eq!(wheel_anim.step_dt(0.016, 0.0, true), None);
+    }
+
+    #[test]
+    fn title_pill_width_clamps_for_narrow_and_wide_viewports() {
+        assert_eq!(toolbar::compute_title_pill_width(80.0, 36.0), None);
+        assert_eq!(toolbar::compute_title_pill_width(80.0, 42.0), Some(42.0));
+        assert_eq!(toolbar::compute_title_pill_width(6.0, 240.0), Some(48.0));
+        assert_eq!(toolbar::compute_title_pill_width(100.0, 240.0), Some(132.0));
+        assert_eq!(toolbar::compute_title_pill_width(400.0, 180.0), Some(180.0));
+    }
 }

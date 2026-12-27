@@ -2,6 +2,12 @@
 
 All notable changes to `TwoUI-Crate` are documented here.
 
+## [0.1.2] - 2026-12-27
+
+### Added
+- **Opt-in Floating Pill Header Mode**: Added `ScaffoldHeaderStyle` (`Standard` default, `FloatingPills` opt-in) to `TwoUiScaffold` along with `.header_style(...)`, `.title_pill_tooltip(...)`, `.scroll_to_top_on_title_click(...)`, and `ScaffoldResponse::title_clicked`. `FloatingPills` keeps `header_bar_vis` at `0.0` at all scroll positions so full-page ambient backgrounds stay unobstructed, renders an interactive frosted title pill next to the nav button once scrolled, and smoothly scrolls back to `y = 0.0` when clicked (cancelling immediately on manual scroll input or forced scrollbar drag).
+- **Standalone Windows Release Binary**: Updated `.github/workflows/release.yml` to attach `twoui-showcase-windows-x86_64.exe` directly without wrapping it in a `.zip` archive.
+
 ## [0.1.1] - 2026-12-27
 
 ### Added
