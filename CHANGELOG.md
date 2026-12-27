@@ -2,6 +2,18 @@
 
 All notable changes to `TwoUI-Crate` are documented here.
 
+## [0.1.1] - 2026-12-27
+
+### Added
+- **Fullscreen & Borderless Ambient API**: Added `AmbientBackdrop::to_shapes`, `paint_background`, `paint_fullscreen`, `paint_fullscreen_rect`, plus `AmbientPlayer::paint_background` and `paint_fullscreen` for painting ambient lighting across cards or the full viewport background layer with zero border outline. CPU radial mesh fallback now clips triangles directly against `rect`.
+- **`AmbientPlayer` Transitions & Hold Controls**: Added `AmbientPlaybackMode`, `AmbientClip::idle`, `AmbientClip::sample_unwrapped`, `AmbientPlayer::is_animating`, `crossfade_to`, `crossfade_to_idle`, `play_to_time`, `play_to_keyframe`, `reverse_to_keyframe`, `hold_at_keyframe`, `play_two_phase_loop`, `play_two_phase_ping_pong`, `step_dt`, `advance_ctx`, and `sample_current`.
+- **Ambient `CardSection`**: Added `CardSection::ambient` and `CardSection::show_with_ambient` with zero border outline by default.
+- **Native Gradient Text**: Added `gradient_text` module (`GradientStop`, `TextGradient`, `TextShadow`, `TwoUiGradientText`, `apply_gradient_to_galley`, `paint_gradient_galley`, `paint_gradient_text`) coloring laid-out glyph vertices directly without custom shaders.
+- **Documentation**: Added `docs/ambient-motion.md` covering the `AmbientClip` JSON schema, fullscreen/card rendering, player transitions, and gradient text.
+
+### Changed
+- Changed default `specular_sheen` from non-zero values to `0.0` across `AmbientBackdrop::from_palette`, `AmbientBackdrop::from_orbs`, all built-in `AmbientClip` presets, and omitted fields in `AmbientClip::from_json`.
+
 ## [0.1.0] - 2026-12-24
 
 Initial tagged release targeting `egui 0.38` for direct git dependency consumption and desktop showcase binaries.

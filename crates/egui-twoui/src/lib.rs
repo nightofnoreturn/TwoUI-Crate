@@ -10,7 +10,8 @@
 pub mod ext;
 
 pub use egui_twoui_tokens::{
-    ambient, backdrop_blur, feedback, motion, palette, system_mode, tokens, typography,
+    ambient, backdrop_blur, feedback, gradient_text, motion, palette, system_mode, tokens,
+    typography,
 };
 
 /// Merged theme, palette, and system dark/light detection exports.
@@ -38,23 +39,24 @@ pub use egui_twoui_icons::TwoUiIcon;
 pub use egui_twoui_tokens::{
     animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
     animate_spring_2d_ctx, animate_spring_ctx, animate_toggle, animate_toggle_ctx,
-    apply_interactive_cursor, apply_theme, color32_to_hsb, concentric_radius, contrast_foreground,
-    cubic_bezier, derive_polarity_tone, detect_system_mode, ease_elastic, ease_elastic_40,
-    ease_elastic_50, ease_fast_out_slow_in, ease_release, ease_sine_in_out_70,
-    ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33, ease_sine_out_70,
-    ease_sine_out_80, elevation_shadow, enable_backdrop_blur, font_id, font_id_for,
-    harmonize_accent, has_twoui_fonts, hsb_to_color32, hsb_to_rgb, install_custom_font,
-    install_custom_variable_font, install_themes, install_themes_with_preference,
-    is_backdrop_blur_enabled, paint_ambient_orbs, paint_card_aura, paint_floating_capsule,
-    paint_focus_ring, paint_frosted_surface, paint_frosted_surface_elevated,
+    apply_gradient_to_galley, apply_interactive_cursor, apply_theme, color32_to_hsb,
+    concentric_radius, contrast_foreground, cubic_bezier, derive_polarity_tone, detect_system_mode,
+    ease_elastic, ease_elastic_40, ease_elastic_50, ease_fast_out_slow_in, ease_release,
+    ease_sine_in_out_70, ease_sine_in_out_80, ease_sine_in_out_90, ease_sine_out_33,
+    ease_sine_out_70, ease_sine_out_80, elevation_shadow, enable_backdrop_blur, font_id,
+    font_id_for, harmonize_accent, has_twoui_fonts, hsb_to_color32, hsb_to_rgb,
+    install_custom_font, install_custom_variable_font, install_themes,
+    install_themes_with_preference, is_backdrop_blur_enabled, paint_ambient_orbs,
+    paint_card_aura, paint_floating_capsule, paint_focus_ring, paint_frosted_surface,
+    paint_frosted_surface_elevated, paint_gradient_galley, paint_gradient_text,
     paint_optional_frosted_surface, paint_reactive_halo, paint_touch_ripple, reset_default_fonts,
     rgb_to_hsb, set_backdrop_blur_enabled, set_effects, set_show_button_shapes,
     show_frosted_frame, show_optional_frosted_frame, theme_from_ctx, theme_from_ui,
     AmbientBackdrop, AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe,
-    AmbientLoopMode, AmbientOrb, AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer,
-    AmbientPreset, ElevationTier, HsbColor, PolarityTone, PresenceState, Spring1D, Spring2D,
-    SpringConfig, TwoUiEffects, TwoUiFontWeight, TwoUiMode, TwoUiPalette, TwoUiTheme,
-    TwoUiTypography,
+    AmbientLoopMode, AmbientOrb, AmbientOrbTrackPoint, AmbientPalette, AmbientPlaybackMode,
+    AmbientPlayer, AmbientPreset, ElevationTier, GradientStop, HsbColor, PolarityTone,
+    PresenceState, Spring1D, Spring2D, SpringConfig, TextGradient, TextShadow, TwoUiEffects,
+    TwoUiFontWeight, TwoUiGradientText, TwoUiMode, TwoUiPalette, TwoUiTheme, TwoUiTypography,
 };
 #[cfg(feature = "font")]
 pub use egui_twoui_tokens::install_typography;
@@ -65,7 +67,12 @@ pub mod prelude {
         color32_to_hsb, derive_polarity_tone, harmonize_accent, hsb_to_color32, hsb_to_rgb,
         paint_ambient_orbs, paint_card_aura, paint_reactive_halo, rgb_to_hsb, AmbientBackdrop,
         AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode, AmbientOrb,
-        AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer, AmbientPreset, HsbColor, PolarityTone,
+        AmbientOrbTrackPoint, AmbientPalette, AmbientPlaybackMode, AmbientPlayer, AmbientPreset,
+        HsbColor, PolarityTone,
+    };
+    pub use crate::gradient_text::{
+        apply_gradient_to_galley, paint_gradient_galley, paint_gradient_text, GradientStop,
+        TextGradient, TextShadow, TwoUiGradientText,
     };
     pub use crate::backdrop_blur::{
         enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,

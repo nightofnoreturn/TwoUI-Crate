@@ -3,6 +3,7 @@
 pub mod ambient;
 pub mod backdrop_blur;
 pub mod feedback;
+pub mod gradient_text;
 pub mod motion;
 pub mod palette;
 pub mod system_mode;
@@ -14,7 +15,8 @@ pub use ambient::{
     color32_to_hsb, derive_polarity_tone, harmonize_accent, hsb_to_color32, hsb_to_rgb,
     paint_ambient_orbs, paint_card_aura, paint_reactive_halo, rgb_to_hsb, AmbientBackdrop,
     AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode, AmbientOrb,
-    AmbientOrbTrackPoint, AmbientPalette, AmbientPlayer, AmbientPreset, HsbColor, PolarityTone,
+    AmbientOrbTrackPoint, AmbientPalette, AmbientPlaybackMode, AmbientPlayer, AmbientPreset,
+    HsbColor, PolarityTone,
 };
 pub use backdrop_blur::{
     enable_backdrop_blur, is_backdrop_blur_enabled, set_backdrop_blur_enabled,
@@ -25,6 +27,10 @@ pub use feedback::{
     paint_frosted_surface, paint_frosted_surface_elevated, paint_optional_frosted_surface,
     paint_pill_press_ripple, paint_state_overlay, paint_touch_ripple, recoil_rect,
     show_frosted_frame, show_optional_frosted_frame, ElevationTier,
+};
+pub use gradient_text::{
+    apply_gradient_to_galley, paint_gradient_galley, paint_gradient_text, GradientStop,
+    TextGradient, TextShadow, TwoUiGradientText,
 };
 pub use motion::{
     animate_presence, animate_presence_ctx, animate_spring, animate_spring_2d,
@@ -371,5 +377,143 @@ mod tests {
         assert!(snippet.contains("AmbientColorRole::Custom"));
 
         assert!(AmbientClip::from_json("{ invalid").is_err());
+    }
+
+    #[test]
+    fn ambient_defaults_have_zero_specular_sheen() {
+        let palette = AmbientPalette::default();
+        assert_eq!(AmbientBackdrop::from_orbs(Vec::new()).specular_sheen, 0.0);
+        for preset in AmbientPreset::ALL {
+            assert_eq!(
+                AmbientBackdrop::from_palette(&palette, preset, true).specular_sheen,
+                0.0
+            );
+            assert_eq!(
+                AmbientBackdrop::from_palette(&palette, preset, false).specular_sheen,
+                0.0
+            );
+        }
+        for clip in [
+            AmbientClip::loading_orbit(),
+            AmbientClip::thinking(),
+            AmbientClip::pulse_once(),
+            AmbientClip::horizon_sweep(),
+            AmbientClip::blank(),
+            AmbientClip::idle(),
+        ] {
+            for kf in &clip.keyframes {
+                assert_eq!(kf.specular_sheen, 0.0, "clip {} should default to 0.0 sheen", clip.name);
+            }
+        }
+        let minimal_json = r#"{
+            "name": "No Sheen",
+            "duration_s": 1.0,
+            "loop_mode": "loop",
+            "keyframes": [
+                { "time_s": 0.0, "easing": "linear", "orbs": [] }
+            ]
+        }"#;
+        let parsed = AmbientClip::from_json(minimal_json).expect("minimal json without sheen");
+        assert_eq!(parsed.keyframes[0].specular_sheen, 0.0);
+    }
+
+    #[test]
+    fn ambient_player_crossfade_hold_reverse_and_two_phase_loop() {
+        let palette = AmbientPalette::default();
+        let mut player = AmbientPlayer::new(AmbientClip::thinking());
+        player.hold_at_keyframe(0);
+        let initial = player.sample_current(&palette, true);
+        assert!(!initial.orbs.is_empty());
+        assert!(!player.playing);
+
+        // Crossfade into Pulse Once and verify intermediate blend differs from idle/target.
+        player.crossfade_to(AmbientClip::pulse_once(), 0.4);
+        assert!(player.is_animating());
+        player.step_dt(0.08);
+        player.step_dt(0.08);
+        let mid = player.sample_current(&palette, true);
+        assert!(!mid.orbs.is_empty());
+        assert!(player.is_animating());
+
+        // Advance past crossfade completion.
+        for _ in 0..5 {
+            player.step_dt(0.08);
+        }
+
+        // Play forward to keyframe 1 and verify it stops cleanly on hold.
+        player.set_clip(AmbientClip::thinking());
+        player.play_to_keyframe(1);
+        assert!(player.playing);
+        let kf1_t = player.clip.keyframes[1].time_s;
+        for _ in 0..20 {
+            player.step_dt(0.1);
+        }
+        assert!(!player.playing);
+        assert!((player.elapsed_s - kf1_t).abs() < 1e-4);
+
+        // Reverse smoothly back to keyframe 0.
+        player.reverse_to_keyframe(0);
+        assert!(player.playing);
+        player.step_dt(0.1);
+        assert!(player.elapsed_s < kf1_t);
+        for _ in 0..20 {
+            player.step_dt(0.1);
+        }
+        assert!(!player.playing);
+        assert!(player.elapsed_s.abs() < 1e-4);
+
+        // Two-phase intro -> loop segment stays within [kf1, kf2].
+        let kf2_t = player.clip.keyframes[2].time_s;
+        player.play_two_phase_loop(1, 2);
+        for _ in 0..30 {
+            player.step_dt(0.1);
+        }
+        assert!(player.playing);
+        assert!(player.elapsed_s >= kf1_t - 1e-4 && player.elapsed_s <= kf2_t + 1e-4);
+
+        // Crossfade to idle settles cleanly with is_animating() == false.
+        player.crossfade_to_idle(0.3);
+        assert!(player.is_animating());
+        for _ in 0..5 {
+            player.step_dt(0.08);
+        }
+        assert!(!player.is_animating());
+        assert!(player.sample_current(&palette, true).orbs.is_empty());
+    }
+
+    #[test]
+    fn gradient_text_colors_glyph_vertices_smoothly() {
+        let ctx = Context::default();
+        let top = Color32::from_rgb(0x20, 0x80, 0xFF);
+        let bottom = Color32::from_rgb(0xFF, 0x40, 0x90);
+        let left = Color32::from_rgb(0x10, 0xD0, 0x90);
+        let right = Color32::from_rgb(0xFF, 0xB0, 0x20);
+
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let galley = ui.painter().layout_no_wrap(
+                "TwoUI Gradient".to_owned(),
+                egui::FontId::proportional(28.0),
+                Color32::WHITE,
+            );
+
+            let v_galley = apply_gradient_to_galley(&galley, &TextGradient::vertical(top, bottom));
+            let v_row = &v_galley.rows[0].row;
+            let v_verts = &v_row.visuals.mesh.vertices[v_row.visuals.glyph_vertex_range.clone()];
+            assert!(!v_verts.is_empty());
+            let min_y_v = v_verts.iter().min_by(|a, b| a.pos.y.total_cmp(&b.pos.y)).unwrap();
+            let max_y_v = v_verts.iter().max_by(|a, b| a.pos.y.total_cmp(&b.pos.y)).unwrap();
+            assert_ne!(min_y_v.color, max_y_v.color, "vertical gradient must vary top to bottom");
+            assert!(min_y_v.color.b() > max_y_v.color.b());
+            assert!(max_y_v.color.r() > min_y_v.color.r());
+
+            let h_galley = apply_gradient_to_galley(&galley, &TextGradient::horizontal(left, right));
+            let h_row = &h_galley.rows[0].row;
+            let h_verts = &h_row.visuals.mesh.vertices[h_row.visuals.glyph_vertex_range.clone()];
+            let min_x_v = h_verts.iter().min_by(|a, b| a.pos.x.total_cmp(&b.pos.x)).unwrap();
+            let max_x_v = h_verts.iter().max_by(|a, b| a.pos.x.total_cmp(&b.pos.x)).unwrap();
+            assert_ne!(min_x_v.color, max_x_v.color, "horizontal gradient must vary left to right");
+            assert!(min_x_v.color.b() > max_x_v.color.b());
+            assert!(max_x_v.color.r() > min_x_v.color.r());
+        });
     }
 }

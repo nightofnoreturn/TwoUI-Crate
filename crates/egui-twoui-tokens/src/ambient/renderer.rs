@@ -117,53 +117,41 @@ impl AmbientBackdrop {
         let [c1, c2, c3] = palette.wash_colors(dark_mode);
         let gain = if dark_mode { 1.0 } else { 0.72 };
 
-        let (orbs, sheen) = match preset {
-            AmbientPreset::TopWash => (
-                vec![
-                    AmbientOrb::new(Pos2::new(0.28, 0.08), 0.78, c1, 0.42 * gain),
-                    AmbientOrb::new(Pos2::new(0.76, 0.14), 0.68, c2, 0.34 * gain),
-                ],
-                if dark_mode { 0.14 } else { 0.22 },
-            ),
-            AmbientPreset::DualOrbs => (
-                vec![
-                    AmbientOrb::new(Pos2::new(0.24, 0.28), 0.66, c1, 0.46 * gain),
-                    AmbientOrb::new(Pos2::new(0.78, 0.72), 0.72, c2, 0.40 * gain),
-                ],
-                if dark_mode { 0.12 } else { 0.18 },
-            ),
-            AmbientPreset::TriadOrbs => (
-                vec![
-                    AmbientOrb::new(Pos2::new(0.22, 0.24), 0.60, c1, 0.44 * gain),
-                    AmbientOrb::new(Pos2::new(0.78, 0.30), 0.56, c2, 0.36 * gain),
-                    AmbientOrb::new(Pos2::new(0.50, 0.80), 0.68, c3, 0.34 * gain),
-                ],
-                if dark_mode { 0.14 } else { 0.20 },
-            ),
-            AmbientPreset::CardAura => (
-                vec![
-                    AmbientOrb::new(Pos2::new(0.50, 0.32), 0.74, c1, 0.48 * gain),
-                    AmbientOrb::new(Pos2::new(0.22, 0.78), 0.58, c2, 0.28 * gain),
-                ],
-                if dark_mode { 0.22 } else { 0.30 },
-            ),
+        let orbs = match preset {
+            AmbientPreset::TopWash => vec![
+                AmbientOrb::new(Pos2::new(0.28, 0.08), 0.78, c1, 0.42 * gain),
+                AmbientOrb::new(Pos2::new(0.76, 0.14), 0.68, c2, 0.34 * gain),
+            ],
+            AmbientPreset::DualOrbs => vec![
+                AmbientOrb::new(Pos2::new(0.24, 0.28), 0.66, c1, 0.46 * gain),
+                AmbientOrb::new(Pos2::new(0.78, 0.72), 0.72, c2, 0.40 * gain),
+            ],
+            AmbientPreset::TriadOrbs => vec![
+                AmbientOrb::new(Pos2::new(0.22, 0.24), 0.60, c1, 0.44 * gain),
+                AmbientOrb::new(Pos2::new(0.78, 0.30), 0.56, c2, 0.36 * gain),
+                AmbientOrb::new(Pos2::new(0.50, 0.80), 0.68, c3, 0.34 * gain),
+            ],
+            AmbientPreset::CardAura => vec![
+                AmbientOrb::new(Pos2::new(0.50, 0.32), 0.74, c1, 0.48 * gain),
+                AmbientOrb::new(Pos2::new(0.22, 0.78), 0.58, c2, 0.28 * gain),
+            ],
         };
 
         Self {
             orbs,
             base_intensity: 1.0,
-            specular_sheen: sheen,
+            specular_sheen: 0.0,
             dither_strength: 1.0,
         }
     }
 
-    /// Creates an ambient backdrop directly from custom orbs.
+    /// Creates an ambient backdrop directly from custom orbs with zero outline by default.
     #[must_use]
     pub fn from_orbs(orbs: Vec<AmbientOrb>) -> Self {
         Self {
             orbs,
             base_intensity: 1.0,
-            specular_sheen: 0.14,
+            specular_sheen: 0.0,
             dither_strength: 1.0,
         }
     }
@@ -222,6 +210,39 @@ impl AmbientBackdrop {
         hasher.finish()
     }
 
+    /// Builds the renderable shapes for this ambient field inside `rect`.
+    ///
+    /// Returns an empty `Vec` when the rect is non-positive, there are no orbs, or
+    /// `base_intensity <= 0.001`. CPU fallback meshes are mathematically clipped to
+    /// `rect` so they can safely be nested inside `Shape::Vec`.
+    #[must_use]
+    pub fn to_shapes(&self, ctx: &Context, rect: Rect, rounding: CornerRadius) -> Vec<Shape> {
+        if !rect.is_positive() || self.orbs.is_empty() || self.base_intensity <= 0.001 {
+            return Vec::new();
+        }
+
+        let dark_mode = ctx.global_style().visuals.dark_mode;
+        let mut shapes = Vec::with_capacity(self.orbs.len() + 1);
+
+        #[cfg(all(feature = "blur", not(target_arch = "wasm32")))]
+        if is_backdrop_blur_enabled(ctx) {
+            shapes.push(gl_backend::create_ambient_shape(ctx, self, rect, rounding));
+            if let Some(rim) =
+                specular_sheen_shape(rect, rounding, self.specular_sheen, dark_mode)
+            {
+                shapes.push(rim);
+            }
+            return shapes;
+        }
+
+        let _ = is_backdrop_blur_enabled(ctx);
+        shapes.extend(build_mesh_shapes(ctx, rect, rounding, self));
+        if let Some(rim) = specular_sheen_shape(rect, rounding, self.specular_sheen, dark_mode) {
+            shapes.push(rim);
+        }
+        shapes
+    }
+
     /// Paints this static ambient field inside `rect` using GPU GLSL (with IGN dithering)
     /// when `blur` is enabled, or automatically falls back to a smooth CPU radial vertex mesh.
     pub fn paint(&self, ui: &Ui, rect: Rect, rounding: CornerRadius) {
@@ -236,25 +257,32 @@ impl AmbientBackdrop {
         rect: Rect,
         rounding: CornerRadius,
     ) {
-        if !rect.is_positive() || self.orbs.is_empty() || self.base_intensity <= 0.001 {
-            return;
+        for shape in self.to_shapes(ctx, rect, rounding) {
+            painter.add(shape);
         }
+    }
 
-        let dark_mode = ctx.global_style().visuals.dark_mode;
+    /// Paints this ambient field onto `ui` with `specular_sheen` forced to `0.0`
+    /// so no border outline is ever drawn.
+    pub fn paint_background(&self, ui: &Ui, rect: Rect, rounding: CornerRadius) {
+        let mut borderless = self.clone();
+        borderless.specular_sheen = 0.0;
+        borderless.paint(ui, rect, rounding);
+    }
 
-        #[cfg(all(feature = "blur", not(target_arch = "wasm32")))]
-        {
-            if is_backdrop_blur_enabled(ctx) {
-                let shape = gl_backend::create_ambient_shape(ctx, self, rect, rounding);
-                painter.add(shape);
-                paint_specular_sheen(painter, rect, rounding, self.specular_sheen, dark_mode);
-                return;
-            }
-        }
+    /// Paints this ambient field across the entire viewport background layer with zero
+    /// corner rounding and zero border outline.
+    pub fn paint_fullscreen(&self, ctx: &Context) {
+        self.paint_fullscreen_rect(ctx, ctx.content_rect());
+    }
 
-        let _ = is_backdrop_blur_enabled(ctx);
-        paint_mesh_fallback(painter, rect, rounding, self);
-        paint_specular_sheen(painter, rect, rounding, self.specular_sheen, dark_mode);
+    /// Paints this ambient field across `rect` on the viewport background layer with zero
+    /// corner rounding and zero border outline.
+    pub fn paint_fullscreen_rect(&self, ctx: &Context, rect: Rect) {
+        let mut borderless = self.clone();
+        borderless.specular_sheen = 0.0;
+        let bg_painter = ctx.layer_painter(egui::LayerId::background());
+        borderless.paint_with_painter(&bg_painter, ctx, rect, CornerRadius::ZERO);
     }
 
     /// Paints this ambient field while smoothly cross-fading (`240ms`) only when
@@ -417,40 +445,158 @@ pub fn paint_reactive_halo(
     }
 }
 
-fn paint_specular_sheen(
-    painter: &Painter,
+fn specular_sheen_shape(
     rect: Rect,
     rounding: CornerRadius,
     specular_sheen: f32,
     dark_mode: bool,
-) {
+) -> Option<Shape> {
     if specular_sheen <= 0.01 {
-        return;
+        return None;
     }
     let alpha = ((specular_sheen * if dark_mode { 0.45 } else { 0.75 }) * 255.0)
         .round()
         .clamp(0.0, 255.0) as u8;
     if alpha == 0 {
-        return;
+        return None;
     }
     let rim_color = Color32::from_rgba_unmultiplied(255, 255, 255, alpha);
-    painter.rect_stroke(
+    Some(Shape::rect_stroke(
         rect,
         rounding,
         Stroke::new(0.85, rim_color),
         StrokeKind::Inside,
-    );
+    ))
 }
 
-fn paint_mesh_fallback(
-    painter: &Painter,
+fn lerp_vertex(a: Vertex, b: Vertex, t: f32) -> Vertex {
+    let t = t.clamp(0.0, 1.0);
+    let lerp_u8 = |x: u8, y: u8| -> u8 {
+        (f32::from(x) + (f32::from(y) - f32::from(x)) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    Vertex {
+        pos: a.pos.lerp(b.pos, t),
+        uv: Pos2::ZERO,
+        color: Color32::from_rgba_premultiplied(
+            lerp_u8(a.color.r(), b.color.r()),
+            lerp_u8(a.color.g(), b.color.g()),
+            lerp_u8(a.color.b(), b.color.b()),
+            lerp_u8(a.color.a(), b.color.a()),
+        ),
+    }
+}
+
+fn clip_polygon_edge(
+    poly: &[Vertex],
+    inside: impl Fn(Pos2) -> bool,
+    intersect: impl Fn(Vertex, Vertex) -> Vertex,
+) -> Vec<Vertex> {
+    if poly.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(poly.len() + 1);
+    let mut prev = poly[poly.len() - 1];
+    let mut prev_in = inside(prev.pos);
+    for &cur in poly {
+        let cur_in = inside(cur.pos);
+        match (prev_in, cur_in) {
+            (true, true) => out.push(cur),
+            (true, false) => out.push(intersect(prev, cur)),
+            (false, true) => {
+                out.push(intersect(prev, cur));
+                out.push(cur);
+            }
+            (false, false) => {}
+        }
+        prev = cur;
+        prev_in = cur_in;
+    }
+    out
+}
+
+fn push_clipped_triangle(out: &mut Mesh, v0: Vertex, v1: Vertex, v2: Vertex, rect: Rect) {
+    let mut poly = vec![v0, v1, v2];
+    poly = clip_polygon_edge(
+        &poly,
+        |p| p.x >= rect.min.x,
+        |a, b| {
+            let denom = b.pos.x - a.pos.x;
+            let t = if denom.abs() < 1e-6 {
+                0.0
+            } else {
+                (rect.min.x - a.pos.x) / denom
+            };
+            let mut v = lerp_vertex(a, b, t);
+            v.pos.x = rect.min.x;
+            v
+        },
+    );
+    poly = clip_polygon_edge(
+        &poly,
+        |p| p.x <= rect.max.x,
+        |a, b| {
+            let denom = b.pos.x - a.pos.x;
+            let t = if denom.abs() < 1e-6 {
+                0.0
+            } else {
+                (rect.max.x - a.pos.x) / denom
+            };
+            let mut v = lerp_vertex(a, b, t);
+            v.pos.x = rect.max.x;
+            v
+        },
+    );
+    poly = clip_polygon_edge(
+        &poly,
+        |p| p.y >= rect.min.y,
+        |a, b| {
+            let denom = b.pos.y - a.pos.y;
+            let t = if denom.abs() < 1e-6 {
+                0.0
+            } else {
+                (rect.min.y - a.pos.y) / denom
+            };
+            let mut v = lerp_vertex(a, b, t);
+            v.pos.y = rect.min.y;
+            v
+        },
+    );
+    poly = clip_polygon_edge(
+        &poly,
+        |p| p.y <= rect.max.y,
+        |a, b| {
+            let denom = b.pos.y - a.pos.y;
+            let t = if denom.abs() < 1e-6 {
+                0.0
+            } else {
+                (rect.max.y - a.pos.y) / denom
+            };
+            let mut v = lerp_vertex(a, b, t);
+            v.pos.y = rect.max.y;
+            v
+        },
+    );
+
+    if poly.len() < 3 {
+        return;
+    }
+    let base = out.vertices.len() as u32;
+    out.vertices.extend_from_slice(&poly);
+    for i in 1..(poly.len() - 1) {
+        out.add_triangle(base, base + i as u32, base + (i + 1) as u32);
+    }
+}
+
+fn build_mesh_shapes(
+    ctx: &Context,
     rect: Rect,
     rounding: CornerRadius,
     backdrop: &AmbientBackdrop,
-) {
-    let clipped = painter.with_clip_rect(rect);
+) -> Vec<Shape> {
     let ref_dim = rect.width().max(rect.height()).max(1.0);
-    let dark_mode = painter.ctx().global_style().visuals.dark_mode;
+    let dark_mode = ctx.global_style().visuals.dark_mode;
 
     let corner_fade = |pos: Pos2| -> f32 {
         let min_r = f32::from(rounding.nw.max(rounding.ne).max(rounding.sw).max(rounding.se));
@@ -482,6 +628,8 @@ fn paint_mesh_fallback(
     const SEGMENTS: usize = 32;
     const RINGS: [(f32, f32); 4] = [(0.24, 0.84), (0.50, 0.52), (0.78, 0.22), (1.06, 0.0)];
 
+    let mut shapes = Vec::with_capacity(backdrop.orbs.len().min(MAX_ORBS));
+
     for orb in backdrop.orbs.iter().take(MAX_ORBS) {
         let total_alpha = (orb.intensity * backdrop.base_intensity).clamp(0.0, 1.0);
         if total_alpha <= 0.004 {
@@ -502,11 +650,11 @@ fn paint_mesh_fallback(
         );
         let max_r = (orb.radius * ref_dim).max(8.0);
 
-        let mut mesh = Mesh::default();
+        let mut raw_verts = Vec::with_capacity(1 + RINGS.len() * SEGMENTS);
         let center_a = ((total_alpha * corner_fade(center)) * 255.0)
             .round()
             .clamp(0.0, 255.0) as u8;
-        mesh.vertices.push(Vertex {
+        raw_verts.push(Vertex {
             pos: center,
             uv: Pos2::ZERO,
             color: Color32::from_rgba_unmultiplied(
@@ -525,7 +673,7 @@ fn paint_mesh_fallback(
                 let a = ((total_alpha * w_frac * corner_fade(p)) * 255.0)
                     .round()
                     .clamp(0.0, 255.0) as u8;
-                mesh.vertices.push(Vertex {
+                raw_verts.push(Vertex {
                     pos: p,
                     uv: Pos2::ZERO,
                     color: Color32::from_rgba_unmultiplied(
@@ -538,10 +686,12 @@ fn paint_mesh_fallback(
             }
         }
 
+        let mut mesh = Mesh::default();
+
         // Inner fan triangles (center -> ring 0)
         for seg in 0..SEGMENTS {
             let next = (seg + 1) % SEGMENTS;
-            mesh.add_triangle(0, (1 + seg) as u32, (1 + next) as u32);
+            push_clipped_triangle(&mut mesh, raw_verts[0], raw_verts[1 + seg], raw_verts[1 + next], rect);
         }
 
         // Outer concentric quads
@@ -550,17 +700,21 @@ fn paint_mesh_fallback(
             let base_out = 1 + (ring_idx + 1) * SEGMENTS;
             for seg in 0..SEGMENTS {
                 let next = (seg + 1) % SEGMENTS;
-                let i0 = (base_in + seg) as u32;
-                let i1 = (base_in + next) as u32;
-                let o0 = (base_out + seg) as u32;
-                let o1 = (base_out + next) as u32;
-                mesh.add_triangle(i0, o0, o1);
-                mesh.add_triangle(i0, o1, i1);
+                let i0 = raw_verts[base_in + seg];
+                let i1 = raw_verts[base_in + next];
+                let o0 = raw_verts[base_out + seg];
+                let o1 = raw_verts[base_out + next];
+                push_clipped_triangle(&mut mesh, i0, o0, o1, rect);
+                push_clipped_triangle(&mut mesh, i0, o1, i1, rect);
             }
         }
 
-        clipped.add(Shape::mesh(mesh));
+        if !mesh.indices.is_empty() {
+            shapes.push(Shape::mesh(mesh));
+        }
     }
+
+    shapes
 }
 
 #[cfg(all(feature = "blur", not(target_arch = "wasm32")))]

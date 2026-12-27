@@ -24,7 +24,7 @@ Add `egui-twoui` in `Cargo.toml`:
 ```toml
 [dependencies]
 egui = "0.38"
-egui-twoui = { git = "https://github.com/nightofnoreturn/TwoUI-Crate", tag = "v0.1.0", package = "egui-twoui" }
+egui-twoui = { git = "https://github.com/nightofnoreturn/TwoUI-Crate", tag = "v0.1.1", package = "egui-twoui" }
 ```
 
 ```rust
@@ -56,6 +56,7 @@ cargo run -p twoui-showcase
 ## Documentation
 
 - [Getting Started](docs/getting-started.md)
+- [Ambient Motion, JSON & Gradient Text](docs/ambient-motion.md)
 - [Components](docs/components.md)
 - [Credits & Licenses](docs/credits.md)
 - [API Reference](https://nightofnoreturn.github.io/TwoUI-Crate/)

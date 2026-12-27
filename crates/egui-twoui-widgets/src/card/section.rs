@@ -1,5 +1,10 @@
-use egui::{pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Frame, Margin, Sense, Stroke, Ui};
-use egui_twoui_tokens::{font_id, theme_from_ui, tokens::dimens, TwoUiFontWeight};
+use egui::{
+    pos2, vec2, Color32, CornerRadius, FontFamily, FontId, Frame, Margin, Sense, Shape, Stroke, Ui,
+};
+use egui_twoui_tokens::{
+    font_id, theme_from_ui, tokens::dimens, AmbientBackdrop, AmbientPalette, AmbientPlayer,
+    TwoUiFontWeight,
+};
 
 /// Section subheader label above a [`CardSection`].
 pub struct SectionHeader {
@@ -79,11 +84,12 @@ pub fn paint_divider(ui: &mut Ui, inset: DividerInset) {
     }
 }
 
-/// Rounded grouped container (`26dp` corner radius).
+/// Rounded grouped container (`26dp` corner radius) with zero border outline by default.
 pub struct CardSection {
     inner_margin: Margin,
     corner_radius: Option<u8>,
     fill: Option<Color32>,
+    ambient: Option<AmbientBackdrop>,
 }
 
 impl Default for CardSection {
@@ -98,6 +104,7 @@ impl CardSection {
             inner_margin: Margin::symmetric(0, 6),
             corner_radius: None,
             fill: None,
+            ambient: None,
         }
     }
 
@@ -117,6 +124,29 @@ impl CardSection {
         self
     }
 
+    /// Attaches a static ambient backdrop painted behind card contents, clipped to
+    /// the card bounds with zero border outline by default.
+    pub fn ambient(mut self, backdrop: AmbientBackdrop) -> Self {
+        self.ambient = Some(backdrop);
+        self
+    }
+
+    /// Advances `player`, samples its ambient frame with zero border outline, and renders
+    /// this card over the animated ambient backdrop.
+    pub fn show_with_ambient<R>(
+        self,
+        ui: &mut Ui,
+        player: &mut AmbientPlayer,
+        palette: &AmbientPalette,
+        add_contents: impl FnOnce(&mut Ui) -> R,
+    ) -> egui::InnerResponse<R> {
+        let dark_mode = ui.style().visuals.dark_mode;
+        player.advance(ui);
+        let mut backdrop = player.sample_current(palette, dark_mode);
+        backdrop.specular_sheen = 0.0;
+        self.ambient(backdrop).show(ui, add_contents)
+    }
+
     pub fn show<R>(
         self,
         ui: &mut Ui,
@@ -126,10 +156,34 @@ impl CardSection {
         let p = &theme.palette;
         let fill = self.fill.unwrap_or(p.surface);
         let radius = self.corner_radius.unwrap_or(theme.card_corner_radius);
+        let rounding = CornerRadius::same(radius);
+
+        if let Some(backdrop) = self.ambient {
+            let bg_idx = ui.painter().add(Shape::Noop);
+            let amb_idx = ui.painter().add(Shape::Noop);
+            let resp = Frame::NONE
+                .corner_radius(rounding)
+                .inner_margin(self.inner_margin)
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    add_contents(ui)
+                });
+            let rect = resp.response.rect;
+            if fill != Color32::TRANSPARENT {
+                ui.painter()
+                    .set(bg_idx, Shape::rect_filled(rect, rounding, fill));
+            }
+            let shapes = backdrop.to_shapes(ui.ctx(), rect, rounding);
+            if !shapes.is_empty() {
+                ui.painter().set(amb_idx, Shape::Vec(shapes));
+            }
+            return resp;
+        }
 
         Frame::NONE
             .fill(fill)
-            .corner_radius(CornerRadius::same(radius))
+            .corner_radius(rounding)
             .inner_margin(self.inner_margin)
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());

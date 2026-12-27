@@ -301,7 +301,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.0,
                     AmbientEasing::SineInOut,
-                    0.16,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.28, 0.36),
@@ -320,7 +320,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.8,
                     AmbientEasing::SineInOut,
-                    0.22,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.70, 0.28),
@@ -339,7 +339,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     1.6,
                     AmbientEasing::SineInOut,
-                    0.18,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.66, 0.72),
@@ -358,7 +358,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     2.4,
                     AmbientEasing::SineInOut,
-                    0.16,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.28, 0.36),
@@ -389,7 +389,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.0,
                     AmbientEasing::SineInOut,
-                    0.14,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.24, 0.42),
@@ -414,7 +414,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     1.4,
                     AmbientEasing::FastOutSlowIn,
-                    0.26,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.46, 0.48),
@@ -439,7 +439,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     2.8,
                     AmbientEasing::SineInOut,
-                    0.18,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.74, 0.30),
@@ -476,7 +476,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.0,
                     AmbientEasing::SineOut,
-                    0.10,
+                    0.0,
                     vec![AmbientOrbTrackPoint::new(
                         Pos2::new(0.50, 0.50),
                         0.28,
@@ -487,7 +487,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.35,
                     AmbientEasing::FastOutSlowIn,
-                    0.34,
+                    0.0,
                     vec![AmbientOrbTrackPoint::new(
                         Pos2::new(0.50, 0.50),
                         0.82,
@@ -498,7 +498,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     1.1,
                     AmbientEasing::SineInOut,
-                    0.12,
+                    0.0,
                     vec![AmbientOrbTrackPoint::new(
                         Pos2::new(0.50, 0.50),
                         0.62,
@@ -521,7 +521,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.0,
                     AmbientEasing::SineInOut,
-                    0.18,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.18, 0.14),
@@ -540,7 +540,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     3.2,
                     AmbientEasing::SineInOut,
-                    0.20,
+                    0.0,
                     vec![
                         AmbientOrbTrackPoint::new(
                             Pos2::new(0.82, 0.16),
@@ -571,7 +571,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     0.0,
                     AmbientEasing::SineInOut,
-                    0.16,
+                    0.0,
                     vec![AmbientOrbTrackPoint::new(
                         Pos2::new(0.30, 0.50),
                         0.58,
@@ -582,7 +582,7 @@ impl AmbientClip {
                 AmbientKeyframe::new(
                     2.0,
                     AmbientEasing::SineInOut,
-                    0.16,
+                    0.0,
                     vec![AmbientOrbTrackPoint::new(
                         Pos2::new(0.70, 0.50),
                         0.58,
@@ -591,6 +591,22 @@ impl AmbientClip {
                     )],
                 ),
             ],
+        }
+    }
+
+    /// Empty idle clip emitting zero orbs and zero rim sheen.
+    #[must_use]
+    pub fn idle() -> Self {
+        Self {
+            name: "Idle".to_owned(),
+            duration_s: 0.1,
+            loop_mode: AmbientLoopMode::Once,
+            keyframes: vec![AmbientKeyframe::new(
+                0.0,
+                AmbientEasing::Linear,
+                0.0,
+                Vec::new(),
+            )],
         }
     }
 
@@ -622,11 +638,22 @@ impl AmbientClip {
         }
     }
 
-    /// Samples this clip at `elapsed_s`, returning a ready-to-paint [`AmbientBackdrop`].
+    /// Samples this clip at `elapsed_s` after wrapping according to `loop_mode`.
     #[must_use]
     pub fn sample(
         &self,
         elapsed_s: f32,
+        palette: &AmbientPalette,
+        dark_mode: bool,
+    ) -> AmbientBackdrop {
+        self.sample_unwrapped(self.wrapped_time(elapsed_s), palette, dark_mode)
+    }
+
+    /// Samples this clip directly at `time_s` clamped to `0.0..=duration_s` without wrapping.
+    #[must_use]
+    pub fn sample_unwrapped(
+        &self,
+        time_s: f32,
         palette: &AmbientPalette,
         dark_mode: bool,
     ) -> AmbientBackdrop {
@@ -652,7 +679,7 @@ impl AmbientClip {
             return AmbientBackdrop::from_orbs(orbs).with_specular_sheen(kf.specular_sheen);
         }
 
-        let t = self.wrapped_time(elapsed_s);
+        let t = time_s.clamp(0.0, self.duration_s.max(0.1));
         let first = &self.keyframes[0];
         let last = &self.keyframes[self.keyframes.len() - 1];
 
@@ -780,7 +807,7 @@ impl AmbientClip {
             let easing_key = get_str(ko, "easing")?;
             let easing = AmbientEasing::from_key(easing_key)
                 .ok_or_else(|| format!("Invalid easing in keyframes[{ki}]: {easing_key}"))?;
-            let specular_sheen = get_f32_opt(ko, "specular_sheen")?.unwrap_or(0.16);
+            let specular_sheen = get_f32_opt(ko, "specular_sheen")?.unwrap_or(0.0);
             let orb_arr = ko
                 .iter()
                 .find(|(k, _)| k == "orbs")
@@ -855,7 +882,70 @@ impl AmbientClip {
     }
 }
 
+/// Active playback target mode for [`AmbientPlayer`].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum AmbientPlaybackMode {
+    /// Follow the active clip's own `loop_mode` across `0.0..=duration_s`.
+    #[default]
+    ClipDefault,
+    /// Advance forward or backward to the timestamp and stop holding there.
+    HoldAtTime(f32),
+    /// Advance to `start_s` if before it, then loop cleanly inside `start_s..=end_s`.
+    LoopSegment {
+        /// Segment start timestamp in seconds.
+        start_s: f32,
+        /// Segment end timestamp in seconds.
+        end_s: f32,
+    },
+    /// Advance to `start_s` if before it, then ping-pong inside `start_s..=end_s`.
+    PingPongSegment {
+        /// Segment start timestamp in seconds.
+        start_s: f32,
+        /// Segment end timestamp in seconds.
+        end_s: f32,
+    },
+}
+
+#[derive(Debug, Clone)]
+enum CrossfadeFrom {
+    Backdrop(AmbientBackdrop),
+    Clip {
+        clip: AmbientClip,
+        elapsed_s: f32,
+        unwrapped: bool,
+    },
+}
+
+impl CrossfadeFrom {
+    fn resolve(&self, palette: &AmbientPalette, dark_mode: bool) -> AmbientBackdrop {
+        match self {
+            Self::Backdrop(bd) => bd.clone(),
+            Self::Clip {
+                clip,
+                elapsed_s,
+                unwrapped,
+            } => {
+                if *unwrapped {
+                    clip.sample_unwrapped(*elapsed_s, palette, dark_mode)
+                } else {
+                    clip.sample(*elapsed_s, palette, dark_mode)
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct CrossfadeState {
+    from: CrossfadeFrom,
+    duration_s: f32,
+    elapsed_s: f32,
+}
+
 /// Stateful playback controller for an [`AmbientClip`].
+///
+/// Supports smooth clip crossfading, keyframe holds, reverse playback, and
+/// two-phase intro-plus-segment loops without snapping.
 #[derive(Debug, Clone)]
 pub struct AmbientPlayer {
     /// Active keyframe clip.
@@ -867,6 +957,10 @@ pub struct AmbientPlayer {
     /// Current playhead position in seconds (`0.0..=clip.duration_s`).
     pub elapsed_s: f32,
     last_time: Option<f64>,
+    playback_mode: AmbientPlaybackMode,
+    direction: f32,
+    crossfade: Option<CrossfadeState>,
+    last_sampled: Option<AmbientBackdrop>,
 }
 
 impl Default for AmbientPlayer {
@@ -885,21 +979,81 @@ impl AmbientPlayer {
             speed: 1.0,
             elapsed_s: 0.0,
             last_time: None,
+            playback_mode: AmbientPlaybackMode::ClipDefault,
+            direction: 1.0,
+            crossfade: None,
+            last_sampled: None,
         }
     }
 
-    /// Replaces the active clip and resets playback to `0.0s`.
+    /// Returns the active [`AmbientPlaybackMode`].
+    #[must_use]
+    pub const fn playback_mode(&self) -> AmbientPlaybackMode {
+        self.playback_mode
+    }
+
+    /// Returns `true` while playback or a clip crossfade is actively animating.
+    #[must_use]
+    pub fn is_animating(&self) -> bool {
+        self.playing || self.crossfade.is_some()
+    }
+
+    /// Replaces the active clip immediately and resets playback to `0.0s`.
     pub fn set_clip(&mut self, mut clip: AmbientClip) {
         clip.normalize_keyframes();
         self.clip = clip;
         self.elapsed_s = 0.0;
         self.last_time = None;
+        self.playback_mode = AmbientPlaybackMode::ClipDefault;
+        self.direction = 1.0;
+        self.crossfade = None;
+        self.last_sampled = None;
     }
 
-    /// Rewinds to `0.0s` and starts playing.
+    /// Cross-fades smoothly from the currently visible ambient state into `clip`
+    /// over `duration_s` seconds and begins playing the new clip.
+    pub fn crossfade_to(&mut self, mut clip: AmbientClip, duration_s: f32) {
+        clip.normalize_keyframes();
+        if duration_s > 0.001 {
+            let from = if let Some(bd) = self.last_sampled.take() {
+                CrossfadeFrom::Backdrop(bd)
+            } else {
+                CrossfadeFrom::Clip {
+                    clip: self.clip.clone(),
+                    elapsed_s: self.elapsed_s,
+                    unwrapped: !matches!(self.playback_mode, AmbientPlaybackMode::ClipDefault),
+                }
+            };
+            self.crossfade = Some(CrossfadeState {
+                from,
+                duration_s,
+                elapsed_s: 0.0,
+            });
+        } else {
+            self.crossfade = None;
+            self.last_sampled = None;
+        }
+        self.clip = clip;
+        self.elapsed_s = 0.0;
+        self.last_time = None;
+        self.playback_mode = AmbientPlaybackMode::ClipDefault;
+        self.direction = 1.0;
+        self.playing = true;
+    }
+
+    /// Cross-fades smoothly to an empty idle field over `duration_s` seconds,
+    /// then stops animating so idle frames incur zero repaints.
+    pub fn crossfade_to_idle(&mut self, duration_s: f32) {
+        self.crossfade_to(AmbientClip::idle(), duration_s);
+        self.playing = false;
+    }
+
+    /// Rewinds to `0.0s` and starts playing using the clip's default loop mode.
     pub fn restart(&mut self) {
         self.elapsed_s = 0.0;
         self.last_time = None;
+        self.playback_mode = AmbientPlaybackMode::ClipDefault;
+        self.direction = 1.0;
         self.playing = true;
     }
 
@@ -909,45 +1063,247 @@ impl AmbientPlayer {
         self.last_time = None;
     }
 
-    /// Advances playback time using `ui`'s clock, requesting repaints only while playing.
-    pub fn advance(&mut self, ui: &Ui) -> f32 {
+    /// Smoothly plays forward or backward from the current playhead to `target_s`,
+    /// then stops and holds at `target_s`.
+    pub fn play_to_time(&mut self, target_s: f32) {
+        let clamped = target_s.clamp(0.0, self.clip.duration_s.max(0.1));
+        self.playback_mode = AmbientPlaybackMode::HoldAtTime(clamped);
+        self.playing = (clamped - self.elapsed_s).abs() > 1e-4;
         if !self.playing {
+            self.elapsed_s = clamped;
+        }
+        self.last_time = None;
+    }
+
+    /// Smoothly plays forward or backward to `keyframe_idx`, then holds there.
+    pub fn play_to_keyframe(&mut self, keyframe_idx: usize) {
+        if let Some(t) = self.keyframe_time(keyframe_idx) {
+            self.play_to_time(t);
+        }
+    }
+
+    /// Reverses smoothly back to `keyframe_idx` and holds there.
+    pub fn reverse_to_keyframe(&mut self, keyframe_idx: usize) {
+        self.play_to_keyframe(keyframe_idx);
+    }
+
+    /// Jumps immediately to `keyframe_idx` and holds paused there.
+    pub fn hold_at_keyframe(&mut self, keyframe_idx: usize) {
+        if let Some(t) = self.keyframe_time(keyframe_idx) {
+            self.elapsed_s = t;
+            self.playback_mode = AmbientPlaybackMode::HoldAtTime(t);
+            self.playing = false;
+            self.last_time = None;
+        }
+    }
+
+    /// Plays intro frames up to `start_kf`, then loops seamlessly across `start_kf..=end_kf`.
+    pub fn play_two_phase_loop(&mut self, start_kf: usize, end_kf: usize) {
+        if let Some((start_s, end_s)) = self.keyframe_span(start_kf, end_kf) {
+            self.playback_mode = AmbientPlaybackMode::LoopSegment { start_s, end_s };
+            self.direction = 1.0;
+            self.playing = true;
+            self.last_time = None;
+        }
+    }
+
+    /// Plays intro frames up to `start_kf`, then ping-pongs across `start_kf..=end_kf`.
+    pub fn play_two_phase_ping_pong(&mut self, start_kf: usize, end_kf: usize) {
+        if let Some((start_s, end_s)) = self.keyframe_span(start_kf, end_kf) {
+            self.playback_mode = AmbientPlaybackMode::PingPongSegment { start_s, end_s };
+            self.direction = 1.0;
+            self.playing = true;
+            self.last_time = None;
+        }
+    }
+
+    fn keyframe_time(&self, idx: usize) -> Option<f32> {
+        if self.clip.keyframes.is_empty() {
+            return None;
+        }
+        let clamped_idx = idx.min(self.clip.keyframes.len() - 1);
+        Some(
+            self.clip.keyframes[clamped_idx]
+                .time_s
+                .clamp(0.0, self.clip.duration_s.max(0.1)),
+        )
+    }
+
+    fn keyframe_span(&self, a: usize, b: usize) -> Option<(f32, f32)> {
+        let ta = self.keyframe_time(a)?;
+        let tb = self.keyframe_time(b)?;
+        Some((ta.min(tb), ta.max(tb)))
+    }
+
+    /// Advances playback and any active crossfade by a deterministic `dt` in seconds.
+    pub fn step_dt(&mut self, dt: f32) -> f32 {
+        let dt = dt.clamp(0.0, 0.1);
+
+        if let Some(cf) = self.crossfade.as_mut() {
+            cf.elapsed_s += dt;
+            if cf.elapsed_s >= cf.duration_s {
+                self.crossfade = None;
+            }
+        }
+
+        if !self.playing {
+            return self.elapsed_s;
+        }
+
+        let dur = self.clip.duration_s.max(0.1);
+        let delta = dt * self.speed.clamp(0.1, 4.0);
+
+        match self.playback_mode {
+            AmbientPlaybackMode::ClipDefault => {
+                let next = self.elapsed_s + delta;
+                match self.clip.loop_mode {
+                    AmbientLoopMode::Once => {
+                        if next >= dur {
+                            self.elapsed_s = dur;
+                            self.playing = false;
+                            self.last_time = None;
+                        } else {
+                            self.elapsed_s = next;
+                        }
+                    }
+                    AmbientLoopMode::Loop | AmbientLoopMode::PingPong => {
+                        self.elapsed_s = next;
+                    }
+                }
+            }
+            AmbientPlaybackMode::HoldAtTime(target) => {
+                let target = target.clamp(0.0, dur);
+                let diff = target - self.elapsed_s;
+                if diff.abs() <= delta || diff.abs() <= 1e-4 {
+                    self.elapsed_s = target;
+                    self.playing = false;
+                    self.last_time = None;
+                } else {
+                    self.elapsed_s += diff.signum() * delta;
+                }
+            }
+            AmbientPlaybackMode::LoopSegment { start_s, end_s } => {
+                let span = end_s - start_s;
+                if span <= 1e-4 {
+                    self.elapsed_s = start_s;
+                    self.playing = false;
+                    self.last_time = None;
+                } else if self.elapsed_s < start_s {
+                    let next = self.elapsed_s + delta;
+                    if next <= start_s {
+                        self.elapsed_s = next;
+                    } else {
+                        self.elapsed_s = start_s + (next - start_s).rem_euclid(span);
+                    }
+                } else if self.elapsed_s > end_s {
+                    self.elapsed_s = (self.elapsed_s - delta).max(end_s);
+                } else {
+                    let next = self.elapsed_s + delta;
+                    self.elapsed_s = start_s + (next - start_s).rem_euclid(span);
+                }
+            }
+            AmbientPlaybackMode::PingPongSegment { start_s, end_s } => {
+                let span = end_s - start_s;
+                if span <= 1e-4 {
+                    self.elapsed_s = start_s;
+                    self.playing = false;
+                    self.last_time = None;
+                } else if self.elapsed_s < start_s {
+                    let next = self.elapsed_s + delta;
+                    if next <= start_s {
+                        self.elapsed_s = next;
+                    } else {
+                        self.direction = 1.0;
+                        self.elapsed_s = (start_s + (next - start_s)).min(end_s);
+                    }
+                } else if self.elapsed_s > end_s {
+                    let next = self.elapsed_s - delta;
+                    if next >= end_s {
+                        self.elapsed_s = next;
+                    } else {
+                        self.direction = -1.0;
+                        self.elapsed_s = (end_s - (end_s - next)).max(start_s);
+                    }
+                } else {
+                    let mut next = self.elapsed_s + delta * self.direction;
+                    if next >= end_s {
+                        next = end_s - (next - end_s).min(span);
+                        self.direction = -1.0;
+                    } else if next <= start_s {
+                        next = start_s + (start_s - next).min(span);
+                        self.direction = 1.0;
+                    }
+                    self.elapsed_s = next.clamp(start_s, end_s);
+                }
+            }
+        }
+
+        self.elapsed_s
+    }
+
+    /// Advances playback time using `ctx`'s clock, requesting repaints only while animating.
+    pub fn advance_ctx(&mut self, ctx: &egui::Context) -> f32 {
+        if !self.is_animating() {
             self.last_time = None;
             return self.elapsed_s;
         }
 
-        let now = ui.input(|i| i.time);
+        let now = ctx.input(|i| i.time);
         let dt = self
             .last_time
             .map(|prev| (now - prev).clamp(0.0, 0.1) as f32)
             .unwrap_or(0.0);
         self.last_time = Some(now);
 
-        let dur = self.clip.duration_s.max(0.1);
-        let next = self.elapsed_s + dt * self.speed.clamp(0.1, 4.0);
-        match self.clip.loop_mode {
-            AmbientLoopMode::Once => {
-                if next >= dur {
-                    self.elapsed_s = dur;
-                    self.playing = false;
-                    self.last_time = None;
-                } else {
-                    self.elapsed_s = next;
-                    ui.ctx().request_repaint();
-                }
-            }
-            AmbientLoopMode::Loop | AmbientLoopMode::PingPong => {
-                self.elapsed_s = next;
-                ui.ctx().request_repaint();
-            }
+        let cur = self.step_dt(dt);
+        if self.is_animating() {
+            ctx.request_repaint();
         }
-        self.elapsed_s
+        cur
     }
 
-    /// Returns the currently visible wrapped timestamp inside `0.0..=duration_s`.
+    /// Advances playback time using `ui`'s clock, requesting repaints only while animating.
+    pub fn advance(&mut self, ui: &Ui) -> f32 {
+        self.advance_ctx(ui.ctx())
+    }
+
+    /// Returns the currently visible timestamp inside `0.0..=duration_s`.
     #[must_use]
     pub fn display_time(&self) -> f32 {
-        self.clip.wrapped_time(self.elapsed_s)
+        let dur = self.clip.duration_s.max(0.1);
+        match self.playback_mode {
+            AmbientPlaybackMode::ClipDefault => self.clip.wrapped_time(self.elapsed_s),
+            _ => self.elapsed_s.clamp(0.0, dur),
+        }
+    }
+
+    /// Samples the active clip state (blending any active crossfade) and caches it
+    /// so subsequent crossfades continue seamlessly from the current visual frame.
+    pub fn sample_current(
+        &mut self,
+        palette: &AmbientPalette,
+        dark_mode: bool,
+    ) -> AmbientBackdrop {
+        let target = match self.playback_mode {
+            AmbientPlaybackMode::ClipDefault => {
+                self.clip.sample(self.elapsed_s, palette, dark_mode)
+            }
+            _ => self
+                .clip
+                .sample_unwrapped(self.elapsed_s, palette, dark_mode),
+        };
+
+        let result = if let Some(cf) = self.crossfade.as_ref() {
+            let raw_t = (cf.elapsed_s / cf.duration_s.max(1e-4)).clamp(0.0, 1.0);
+            let eased = ease_sine_out_33(raw_t);
+            let from_bd = cf.from.resolve(palette, dark_mode);
+            AmbientBackdrop::lerp(&from_bd, &target, eased)
+        } else {
+            target
+        };
+
+        self.last_sampled = Some(result.clone());
+        result
     }
 
     /// Advances playback and paints the sampled ambient field into `rect`.
@@ -959,8 +1315,35 @@ impl AmbientPlayer {
         palette: &AmbientPalette,
         dark_mode: bool,
     ) {
-        let t = self.advance(ui);
-        self.clip.sample(t, palette, dark_mode).paint(ui, rect, rounding);
+        self.advance(ui);
+        self.sample_current(palette, dark_mode)
+            .paint(ui, rect, rounding);
+    }
+
+    /// Advances playback and paints the sampled ambient field into `rect` with zero border outline.
+    pub fn paint_background(
+        &mut self,
+        ui: &Ui,
+        rect: Rect,
+        rounding: CornerRadius,
+        palette: &AmbientPalette,
+        dark_mode: bool,
+    ) {
+        self.advance(ui);
+        self.sample_current(palette, dark_mode)
+            .paint_background(ui, rect, rounding);
+    }
+
+    /// Advances playback and paints the sampled ambient field across the entire viewport
+    /// background layer with zero corner rounding and zero border outline.
+    pub fn paint_fullscreen(
+        &mut self,
+        ctx: &egui::Context,
+        palette: &AmbientPalette,
+        dark_mode: bool,
+    ) {
+        self.advance_ctx(ctx);
+        self.sample_current(palette, dark_mode).paint_fullscreen(ctx);
     }
 }
 

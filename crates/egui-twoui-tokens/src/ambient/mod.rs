@@ -20,5 +20,5 @@ pub use renderer::{
 };
 pub use timeline::{
     AmbientClip, AmbientColorRole, AmbientEasing, AmbientKeyframe, AmbientLoopMode,
-    AmbientOrbTrackPoint, AmbientPlayer,
+    AmbientOrbTrackPoint, AmbientPlaybackMode, AmbientPlayer,
 };
